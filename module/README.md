@@ -1077,10 +1077,16 @@ null
 
 
 Whether to enable auto-population of ` on.push.paths ` / ` on.pull_request.paths ` from the
-union of every enabled job’s own ` branches.*.changes.paths `, the
-pipeline-level ` changes.extraPaths ` and ` pathTriggers.extraPaths `\.
-Only set for an event (` push `/` pull_request `) that is already
-triggered by some job’s ` branches.*.triggers `\.
+union of every enabled job’s own ` branches.*.changes.paths `,
+` changes.extraPaths `, and ` pathTriggers.extraPaths `\. Only applied
+when ` autoTriggers ` enables the event and it has branches from
+` branches.*.triggers `\.
+
+This is a workflow-level filter: GitHub skips the run before jobs
+start\. It is independent from the ` changes ` job, which gates jobs
+inside a run\. Use ` pathTriggers.extraPaths ` for workflow-only
+filtering; use job ` branches.*.changes.paths ` when you also want
+per-job change detection\.
 \.
 
 
@@ -1093,7 +1099,7 @@ boolean
 *Default:*
 
 ```nix
-false
+true
 ```
 
 

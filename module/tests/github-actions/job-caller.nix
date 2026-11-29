@@ -30,6 +30,7 @@ in
   test-github-actions-job-caller-with-changes = {
     expr = test-lib.eval-github-actions {
       github-actions.defaultRunsOn = "ubuntu-latest";
+      github-actions.pathTriggers.enable = false;
       jobs.deploy = {
         branches.default = {
           changes.paths = [ "src/**" ];
@@ -70,7 +71,7 @@ in
           uses = "./.github/workflows/profile-deploy.yml";
           needs = [ "changes" ];
           "if" =
-            ''''${{ github.event_name == 'pull_request' && fromJSON(needs.changes.outputs.changes)['deploy'] == true }}'';
+            "\${{ github.event_name == 'pull_request' && fromJSON(needs.changes.outputs.changes)['deploy'] == true }}";
           "with".service = "my-service";
         };
       };
