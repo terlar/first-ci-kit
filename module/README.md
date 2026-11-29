@@ -251,7 +251,7 @@ Default value\. ` null ` means the input is required\.
 
 
 *Type:*
-null or string
+null or string or boolean or signed integer
 
 
 
@@ -411,7 +411,7 @@ Inputs passed to the block\. Only valid together with ` block `\.
 
 
 *Type:*
-attribute set of string
+attribute set of (string or boolean or signed integer)
 
 
 
@@ -4101,7 +4101,7 @@ Inputs passed to the block\. Only valid together with ` block `\.
 
 
 *Type:*
-attribute set of string
+attribute set of (string or boolean or signed integer)
 
 
 
@@ -5480,7 +5480,7 @@ Default value\. ` null ` means the input is required\.
 
 
 *Type:*
-null or string
+null or string or boolean or signed integer
 
 
 
@@ -5640,7 +5640,7 @@ Inputs passed to the block\. Only valid together with ` block `\.
 
 
 *Type:*
-attribute set of string
+attribute set of (string or boolean or signed integer)
 
 
 

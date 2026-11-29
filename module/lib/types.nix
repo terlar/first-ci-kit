@@ -52,7 +52,13 @@ rec {
       };
 
       inputs = lib.mkOption {
-        type = types.attrsOf types.str;
+        type = types.attrsOf (
+          types.oneOf [
+            types.str
+            types.bool
+            types.int
+          ]
+        );
         default = { };
         description = "Inputs passed to the block. Only valid together with `block`.";
       };
@@ -102,7 +108,13 @@ rec {
               };
 
               default = lib.mkOption {
-                type = types.nullOr types.str;
+                type = types.nullOr (
+                  types.oneOf [
+                    types.str
+                    types.bool
+                    types.int
+                  ]
+                );
                 default = null;
                 description = "Default value. `null` means the input is required.";
               };
