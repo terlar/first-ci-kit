@@ -14,6 +14,28 @@ in
         Every top-level pipeline inherits these entries (overridable per pipeline).
       '';
     };
+
+    pipelineDefaults = lib.mkOption {
+      type = types.deferredModule;
+      default = { };
+      description = ''
+        Module merged into every top-level pipeline. Use for shared settings
+        such as `github-actions.defaultRunsOn` or `github-actions.checkoutAction`.
+
+        Values are merged as normal module definitions. If a pipeline sets the
+        same option at normal priority, use `lib.mkForce` in the pipeline or
+        `lib.mkDefault` in `pipelineDefaults`.
+      '';
+      example = lib.literalExpression ''
+        {
+          github-actions = {
+            defaultRunsOn = "ubuntu-latest";
+            checkoutAction = "actions/checkout@<sha>"; # vX
+            stepBlocks.mode = "native";
+          };
+        }
+      '';
+    };
     pipelines = lib.mkOption {
       # Element modules are added in ./default.nix; declaring the type without
       # them here lets the docs evaluate this interface without the whole

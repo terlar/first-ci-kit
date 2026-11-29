@@ -100,6 +100,50 @@ attribute set
 
 
 
+## first-ci-kit\.pipelineDefaults
+
+
+
+Module merged into every top-level pipeline\. Use for shared settings
+such as ` github-actions.defaultRunsOn ` or ` github-actions.checkoutAction `\.
+
+Values are merged as normal module definitions\. If a pipeline sets the
+same option at normal priority, use ` lib.mkForce ` in the pipeline or
+` lib.mkDefault ` in ` pipelineDefaults `\.
+
+
+
+*Type:*
+module
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  github-actions = {
+    defaultRunsOn = "ubuntu-latest";
+    checkoutAction = "actions/checkout@<sha>"; # vX
+    stepBlocks.mode = "native";
+  };
+}
+
+```
+
+*Declared by:*
+ - [top-level/interface\.nix](top-level/interface.nix)
+
+
+
 ## first-ci-kit\.pipelines
 
 
