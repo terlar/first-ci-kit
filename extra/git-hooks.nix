@@ -114,7 +114,7 @@ let
             inherit (config.hooks.first-ci-kit-gen-github-actions.settings) pipelines actions;
           };
           entry = "${config.hooks.first-ci-kit-gen-github-actions.package}/bin/generate-github-actions";
-          files = lib.mkDefault "\\.nix$";
+          files = lib.mkDefault "(\\.nix$|(^|/)flake\\.lock$)";
           pass_filenames = false;
         };
 
@@ -126,7 +126,7 @@ let
             inherit (config.hooks.first-ci-kit-gen-gitlab-ci.settings) pipelines;
           };
           entry = "${config.hooks.first-ci-kit-gen-gitlab-ci.package}/bin/generate-gitlab-ci";
-          files = lib.mkDefault "\\.nix$";
+          files = lib.mkDefault "(\\.nix$|(^|/)flake\\.lock$)";
           pass_filenames = false;
         };
       };

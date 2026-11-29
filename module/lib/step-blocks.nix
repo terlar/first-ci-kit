@@ -14,6 +14,8 @@ let
       (lib.throwIf (step.inputs != { } && !hasBlock) "step: inputs are only valid with block")
     ];
 
+  toInputString = v: if builtins.isBool v then lib.boolToString v else toString v;
+
   # Block `name`, entered from the chain of blocks in `stack`; throws on a
   # cycle or an unknown name.
   enterBlock =
@@ -43,7 +45,7 @@ let
     lib.pipe block.inputs [
       (lib.throwIf (unknown != [ ]) "stepBlocks.${name}: unknown input ${toString unknown}")
       (lib.throwIf (missing != [ ]) "stepBlocks.${name}: missing required input ${toString missing}")
-      (lib.mapAttrs (n: spec: inputs.${n} or spec.default))
+      (lib.mapAttrs (n: spec: toInputString (inputs.${n} or spec.default)))
     ];
 
   # Steps of block step `checked` entered from `stack`, with validated inputs.
@@ -114,7 +116,7 @@ let
           let
             name = step.block;
             block = enterBlock blocks stack name;
-            placeholderInputs = lib.mapAttrs (_: spec: lib.defaultTo "" spec.default) block.inputs;
+            placeholderInputs = lib.mapAttrs (_: spec: toInputString (lib.defaultTo "" spec.default)) block.inputs;
             nested = block.steps { inputs = placeholderInputs; };
           in
           if name == null then [ ] else [ name ] ++ recurse (stack ++ [ name ]) nested
@@ -176,7 +178,9 @@ let
               {
                 uses = "./.github/actions/${checked.block}";
               }
-              // lib.optionalAttrs (checked.inputs != { }) { "with" = checked.inputs; }
+              // lib.optionalAttrs (checked.inputs != { }) {
+                "with" = lib.mapAttrs (_: toInputString) checked.inputs;
+              }
             ) checked)
           ]
         else
@@ -283,7 +287,7 @@ let
           _: spec:
           lib.mergeAttrsList [
             { required = spec.default == null; }
-            (lib.optionalAttrs (spec.default != null) { inherit (spec) default; })
+            (lib.optionalAttrs (spec.default != null) { default = toInputString spec.default; })
             (lib.optionalAttrs (spec.description != "") { inherit (spec) description; })
           ]
         ) block.inputs;

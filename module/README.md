@@ -100,6 +100,50 @@ attribute set
 
 
 
+## first-ci-kit\.pipelineDefaults
+
+
+
+Module merged into every top-level pipeline\. Use for shared settings
+such as ` github-actions.defaultRunsOn ` or ` github-actions.checkoutAction `\.
+
+Values are merged as normal module definitions\. If a pipeline sets the
+same option at normal priority, use ` lib.mkForce ` in the pipeline or
+` lib.mkDefault ` in ` pipelineDefaults `\.
+
+
+
+*Type:*
+module
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  github-actions = {
+    defaultRunsOn = "ubuntu-latest";
+    checkoutAction = "actions/checkout@<sha>"; # vX
+    stepBlocks.mode = "native";
+  };
+}
+
+```
+
+*Declared by:*
+ - [top-level/interface\.nix](top-level/interface.nix)
+
+
+
 ## first-ci-kit\.pipelines
 
 
@@ -207,7 +251,7 @@ Default value\. ` null ` means the input is required\.
 
 
 *Type:*
-null or string
+null or string or boolean or signed integer
 
 
 
@@ -367,7 +411,7 @@ Inputs passed to the block\. Only valid together with ` block `\.
 
 
 *Type:*
-attribute set of string
+attribute set of (string or boolean or signed integer)
 
 
 
@@ -1077,10 +1121,16 @@ null
 
 
 Whether to enable auto-population of ` on.push.paths ` / ` on.pull_request.paths ` from the
-union of every enabled job’s own ` branches.*.changes.paths `, the
-pipeline-level ` changes.extraPaths ` and ` pathTriggers.extraPaths `\.
-Only set for an event (` push `/` pull_request `) that is already
-triggered by some job’s ` branches.*.triggers `\.
+union of every enabled job’s own ` branches.*.changes.paths `,
+` changes.extraPaths `, and ` pathTriggers.extraPaths `\. Only applied
+when ` autoTriggers ` enables the event and it has branches from
+` branches.*.triggers `\.
+
+This is a workflow-level filter: GitHub skips the run before jobs
+start\. It is independent from the ` changes ` job, which gates jobs
+inside a run\. Use ` pathTriggers.extraPaths ` for workflow-only
+filtering; use job ` branches.*.changes.paths ` when you also want
+per-job change detection\.
 \.
 
 
@@ -1093,7 +1143,7 @@ boolean
 *Default:*
 
 ```nix
-false
+true
 ```
 
 
@@ -4051,7 +4101,7 @@ Inputs passed to the block\. Only valid together with ` block `\.
 
 
 *Type:*
-attribute set of string
+attribute set of (string or boolean or signed integer)
 
 
 
@@ -5430,7 +5480,7 @@ Default value\. ` null ` means the input is required\.
 
 
 *Type:*
-null or string
+null or string or boolean or signed integer
 
 
 
@@ -5590,7 +5640,7 @@ Inputs passed to the block\. Only valid together with ` block `\.
 
 
 *Type:*
-attribute set of string
+attribute set of (string or boolean or signed integer)
 
 
 

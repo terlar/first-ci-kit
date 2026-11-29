@@ -30,7 +30,10 @@ in
       };
     };
     expected = {
-      on.pull_request.branches = [ "main" ];
+      on.pull_request = {
+        branches = [ "main" ];
+        paths = [ "services/svc/**" ];
+      };
       on.workflow_dispatch.inputs.force_run_all = forceRunAllInput;
       jobs = {
         changes = {
@@ -57,7 +60,7 @@ in
         deploy = {
           needs = [ "changes" ];
           "if" =
-            ''''${{ github.event_name == 'pull_request' && fromJSON(needs.changes.outputs.changes)['deploy'] == true }}'';
+            "\${{ github.event_name == 'pull_request' && fromJSON(needs.changes.outputs.changes)['deploy'] == true }}";
           runs-on = "ubuntu-latest";
           steps = [
             { uses = "actions/checkout@v7"; }

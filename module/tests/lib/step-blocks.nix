@@ -1,7 +1,7 @@
 { ci-lib, ... }:
 
 let
-  inherit (ci-lib.stepBlocks) instantiate usedBlocks;
+  inherit (ci-lib.stepBlocks) instantiate toGithubAction usedBlocks;
 
   # Plain attrsets shaped like the evaluated stepType/stepBlockType (all
   # fields present with their defaults), used consistently across this file.
@@ -204,5 +204,65 @@ in
         })) null
       )).success;
     expected = false;
+  };
+
+  test-lib-step-blocks-bool-default = {
+    expr =
+      instantiate
+        {
+          blocks = {
+            b = {
+              description = "";
+              inputs.flag = {
+                description = "";
+                default = false;
+              };
+              steps = { inputs }: [ (step { run = "echo ${inputs.flag}"; }) ];
+            };
+          };
+        }
+        (step {
+          block = "b";
+        });
+    expected = [ (step { run = "echo false"; }) ];
+  };
+
+  test-lib-step-blocks-bool-input-override = {
+    expr =
+      instantiate
+        {
+          blocks = {
+            b = {
+              description = "";
+              inputs.flag = {
+                description = "";
+                default = false;
+              };
+              steps = { inputs }: [ (step { run = "echo ${inputs.flag}"; }) ];
+            };
+          };
+        }
+        (step {
+          block = "b";
+          inputs.flag = true;
+        });
+    expected = [ (step { run = "echo true"; }) ];
+  };
+
+  test-lib-step-blocks-toGithubAction-bool-default = {
+    expr =
+      (toGithubAction {
+        blocks = {
+          b = {
+            description = "";
+            inputs.flag = {
+              description = "";
+              default = false;
+            };
+            steps = { inputs }: [ (step { run = "echo ${inputs.flag}"; }) ];
+          };
+        };
+      } "b").inputs.flag.default;
+    expected = "false";
   };
 }

@@ -14,7 +14,10 @@ in
           (
             { name, config, ... }:
             {
-              imports = [ ../. ];
+              imports = [
+                ../.
+                topConfig.pipelineDefaults
+              ];
               # Make all top-level pipelines accessible to the job renderer so that
               # pipelineCall can resolve templatePath for sibling (non-child) pipelines.
               _module.args.allPipelines = topConfig.pipelines;
@@ -43,7 +46,10 @@ in
           map (
             c:
             lib.nameValuePair (cp.name c) (_: {
-              imports = [ cp.module ];
+              imports = [
+                topConfig.pipelineDefaults
+                cp.module
+              ];
               _module.args.component = c;
               stackDiscovery = {
                 enable = true;
