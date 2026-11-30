@@ -27,7 +27,6 @@ in
   test-github-actions-job-with-changes-paths-gets-changes-job = {
     expr = test-lib.eval-github-actions {
       github-actions.defaultRunsOn = "ubuntu-latest";
-      github-actions.pathTriggers.enable = false;
 
       jobs.job-a = {
         branches.default = {
@@ -99,7 +98,6 @@ in
     expr = test-lib.eval-github-actions {
       github-actions = {
         defaultRunsOn = "ubuntu-latest";
-        pathTriggers.enable = false;
         checkoutAction = "actions/checkout@v5";
       };
       jobs = {
@@ -238,7 +236,6 @@ in
     expr = test-lib.eval-github-actions {
       github-actions = {
         defaultRunsOn = "ubuntu-latest";
-        pathTriggers.enable = false;
         transformJobName = builtins.replaceStrings [ ":" ] [ "_" ];
       };
       jobs."org:svc-a" = {
@@ -279,7 +276,6 @@ in
   test-github-actions-changes-job-without-own-paths-does-not-inherit-from-triggers = {
     expr = test-lib.eval-github-actions {
       github-actions.defaultRunsOn = "ubuntu-latest";
-      github-actions.pathTriggers.enable = false;
       jobs = {
         deploy = {
           branches.default = {
@@ -337,7 +333,6 @@ in
   test-github-actions-changes-job-inherits-paths-from-triggers = {
     expr = test-lib.eval-github-actions {
       github-actions.defaultRunsOn = "ubuntu-latest";
-      github-actions.pathTriggers.enable = false;
       jobs = {
         deploy = {
           branches.default = {
@@ -398,7 +393,6 @@ in
   test-github-actions-job-with-non-default-branch-changes = {
     expr = test-lib.eval-github-actions {
       github-actions.defaultRunsOn = "ubuntu-latest";
-      github-actions.pathTriggers.enable = false;
       jobs.job-a = {
         branches.main = {
           changes.paths = [ "src/**" ];
@@ -438,7 +432,6 @@ in
       github-actions = {
         defaultRunsOn = "ubuntu-latest";
         defaultBranch = "master";
-        pathTriggers.enable = false;
       };
       jobs.job-a = {
         branches.default = {
@@ -480,7 +473,6 @@ in
   test-github-actions-changes-job-default-fetch-depth = {
     expr = test-lib.eval-github-actions {
       github-actions.defaultRunsOn = "ubuntu-latest";
-      github-actions.pathTriggers.enable = false;
       jobs.job-a.branches.default = {
         changes.paths = [ "src/**" ];
         triggers.onPush = true;
@@ -516,7 +508,6 @@ in
     expr = test-lib.eval-github-actions {
       github-actions = {
         defaultRunsOn = "ubuntu-latest";
-        pathTriggers.enable = false;
         changesFetchDepth = 50;
       };
       jobs.job-a.branches.default = {
@@ -554,7 +545,6 @@ in
   test-github-actions-merge-request-only-job-restricts-to-pull-request-event = {
     expr = test-lib.eval-github-actions {
       github-actions.defaultRunsOn = "ubuntu-latest";
-      github-actions.pathTriggers.enable = false;
       jobs.job-a = {
         branches.default = {
           changes.paths = [ "src/**" ];
@@ -592,7 +582,6 @@ in
   test-github-actions-push-and-merge-request-job-does-not-restrict-event = {
     expr = test-lib.eval-github-actions {
       github-actions.defaultRunsOn = "ubuntu-latest";
-      github-actions.pathTriggers.enable = false;
       jobs.job-a = {
         branches.default = {
           changes.paths = [ "src/**" ];
@@ -638,7 +627,6 @@ in
     expr = test-lib.eval-github-actions {
       github-actions = {
         defaultRunsOn = "ubuntu-latest";
-        pathTriggers.enable = false;
         changes.extraPaths = {
           docs-changed = [
             "docs/**"
@@ -684,7 +672,6 @@ in
     expr = test-lib.eval-github-actions {
       github-actions = {
         defaultRunsOn = "ubuntu-latest";
-        pathTriggers.enable = false;
         changes.extraPaths.unused = [ ];
       };
       jobs.job-a = {

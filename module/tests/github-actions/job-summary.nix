@@ -30,10 +30,7 @@ in
       };
     };
     expected = {
-      on.pull_request = {
-        branches = [ "main" ];
-        paths = [ "services/svc/**" ];
-      };
+      on.pull_request.branches = [ "main" ];
       on.workflow_dispatch.inputs.force_run_all = forceRunAllInput;
       jobs = {
         changes = {

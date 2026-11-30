@@ -1,24 +1,11 @@
 { test-lib, ... }:
 
 {
-  # pathTriggers is enabled by default: job changes.paths propagate to
-  # on.push/on.pull_request.paths when the event is triggered.
-  test-github-actions-path-triggers-enabled-by-default = {
+  # pathTriggers is disabled by default: a workflow-level filter would skip jobs
+  # that should run on any change.
+  test-github-actions-path-triggers-disabled-by-default = {
     expr =
       (test-lib.eval-github-actions {
-        jobs.job1.branches.default = {
-          triggers.onPush = true;
-          changes.paths = [ "a/**" ];
-        };
-      }).on.push.paths;
-    expected = [ "a/**" ];
-  };
-
-  # Explicitly disabling pathTriggers suppresses path filters.
-  test-github-actions-path-triggers-disabled-explicitly = {
-    expr =
-      (test-lib.eval-github-actions {
-        github-actions.pathTriggers.enable = false;
         jobs.job1.branches.default = {
           triggers.onPush = true;
           changes.paths = [ "a/**" ];
@@ -26,6 +13,20 @@
       }).on.push
         ? paths;
     expected = false;
+  };
+
+  # Enabling pathTriggers propagates job changes.paths to
+  # on.push/on.pull_request.paths when the event is triggered.
+  test-github-actions-path-triggers-enabled-explicitly = {
+    expr =
+      (test-lib.eval-github-actions {
+        github-actions.pathTriggers.enable = true;
+        jobs.job1.branches.default = {
+          triggers.onPush = true;
+          changes.paths = [ "a/**" ];
+        };
+      }).on.push.paths;
+    expected = [ "a/**" ];
   };
 
   # Enabled: on.push.paths / on.pull_request.paths are the union of every
