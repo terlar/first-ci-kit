@@ -30,7 +30,6 @@ in
   test-github-actions-job-caller-with-changes = {
     expr = test-lib.eval-github-actions {
       github-actions.defaultRunsOn = "ubuntu-latest";
-      github-actions.pathTriggers.enable = false;
       jobs.deploy = {
         branches.default = {
           changes.paths = [ "src/**" ];

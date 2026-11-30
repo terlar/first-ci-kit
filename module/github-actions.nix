@@ -203,23 +203,21 @@ in
     };
 
     pathTriggers = {
-      enable =
-        lib.mkEnableOption ''
-          auto-population of `on.push.paths` / `on.pull_request.paths` from the
-          union of every enabled job's own `branches.*.changes.paths`,
-          `changes.extraPaths`, and `pathTriggers.extraPaths`. Only applied
-          when `autoTriggers` enables the event and it has branches from
-          `branches.*.triggers`.
+      enable = lib.mkEnableOption ''
+        auto-population of `on.push.paths` / `on.pull_request.paths` from the
+        union of every enabled job's own `branches.*.changes.paths`,
+        `changes.extraPaths`, and `pathTriggers.extraPaths`. Only applied
+        when `autoTriggers` enables the event and it has branches from
+        `branches.*.triggers`.
 
-          This is a workflow-level filter: GitHub skips the run before jobs
-          start. It is independent from the `changes` job, which gates jobs
-          inside a run. Use `pathTriggers.extraPaths` for workflow-only
-          filtering; use job `branches.*.changes.paths` when you also want
-          per-job change detection.
-        ''
-        // {
-          default = true;
-        };
+        This is a workflow-level filter: GitHub skips the run before jobs
+        start, so enable it only when every job triggered by the event should
+        be skipped when its paths are unchanged. Skipped workflows also leave
+        required status checks pending. It is independent from the `changes`
+        job, which gates jobs inside a run. Use `pathTriggers.extraPaths` for
+        workflow-only filtering; use job `branches.*.changes.paths` when you
+        also want per-job change detection.
+      '';
 
       extraPaths = lib.mkOption {
         type = types.listOf types.str;
