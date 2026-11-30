@@ -62,7 +62,8 @@
           jobs.do-thing.commands = [ "echo hello" ];
         };
         jobs.deploy.pipelineCall.pipeline = "my-pipeline";
-      }) ? deploy;
+      })
+        ? deploy;
     expected = false;
   };
 

@@ -21,18 +21,6 @@
 
   # Dogfood
   first-ci-kit.pipelines = {
-    github-actions-only = {
-      gitlab-ci.generate = false;
-      github-actions.stepBlocks.mode = "native";
-
-      stepBlocks.greet.steps = _: [ { run = "echo hello"; } ];
-
-      jobs.greet = {
-        checkout.enable = true;
-        steps = [ { block = "greet"; } ];
-      };
-    };
-
     default = {
       github-actions = {
         defaultRunsOn = "ubuntu-latest";
@@ -131,7 +119,7 @@
         component-pipelines = import ./checks/component-pipelines.nix { inherit lib pkgs inputs; };
         gha-path-changes = pkgs.callPackage ./checks/gha-path-changes.nix { inherit config; };
         gha-job-summary = pkgs.callPackage ./checks/gha-job-summary.nix { };
-        git-hooks = pkgs.callPackage ./checks/git-hooks.nix { inherit lib config; };
+        git-hooks = import ./checks/git-hooks.nix { inherit lib pkgs inputs; };
         step-block-actions = import ./checks/step-block-actions.nix { inherit lib pkgs inputs; };
       };
 

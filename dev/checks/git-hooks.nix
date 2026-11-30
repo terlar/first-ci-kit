@@ -1,11 +1,33 @@
 {
   pkgs,
   lib,
-  config,
+  inputs,
 }:
 
 let
-  inherit (config.pre-commit.settings) hooks;
+  # Evaluated in isolation so the fixture pipeline is not generated into this repo.
+  hooks =
+    (inputs.flake-parts.lib.evalFlakeModule { inputs.self = { }; } {
+      systems = [ pkgs.stdenv.hostPlatform.system ];
+      imports = [
+        inputs.dev-flake.inputs.git-hooks.flakeModule
+        ../../flake-module.nix
+        ../../extra/git-hooks.nix
+      ];
+      perSystem._module.args.pkgs = pkgs;
+      first-ci-kit.pipelines = {
+        default.jobs.check.commands = [ "true" ];
+        github-actions-only = {
+          gitlab-ci.generate = false;
+          github-actions.stepBlocks.mode = "native";
+          stepBlocks.greet.steps = _: [ { run = "echo hello"; } ];
+          jobs.greet = {
+            checkout.enable = true;
+            steps = [ { block = "greet"; } ];
+          };
+        };
+      };
+    }).config.allSystems.${pkgs.stdenv.hostPlatform.system}.pre-commit.settings.hooks;
   gh = hooks.first-ci-kit-gen-github-actions;
   gl = hooks.first-ci-kit-gen-gitlab-ci;
 

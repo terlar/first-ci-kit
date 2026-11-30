@@ -116,7 +116,9 @@ let
           let
             name = step.block;
             block = enterBlock blocks stack name;
-            placeholderInputs = lib.mapAttrs (_: spec: toInputString (lib.defaultTo "" spec.default)) block.inputs;
+            placeholderInputs = lib.mapAttrs (
+              _: spec: toInputString (lib.defaultTo "" spec.default)
+            ) block.inputs;
             nested = block.steps { inputs = placeholderInputs; };
           in
           if name == null then [ ] else [ name ] ++ recurse (stack ++ [ name ]) nested
