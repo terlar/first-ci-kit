@@ -1124,7 +1124,9 @@ Whether to enable auto-population of ` on.push.paths ` / ` on.pull_request.paths
 union of every enabled job’s own ` branches.*.changes.paths `,
 ` changes.extraPaths `, and ` pathTriggers.extraPaths `\. Only applied
 when ` autoTriggers ` enables the event and it has branches from
-` branches.*.triggers `\.
+` branches.*.triggers `, and skipped for an event when a job it
+triggers has neither ` changes.paths ` nor ` triggers `, since that job
+runs on any change\.
 
 This is a workflow-level filter: GitHub skips the run before jobs
 start\. It is independent from the ` changes ` job, which gates jobs

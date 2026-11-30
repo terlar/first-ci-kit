@@ -44,6 +44,16 @@ let
       ))
     ];
 
+  # A job without changes.paths runs on any change, so a workflow-level path
+  # filter would wrongly skip it. Jobs with triggers follow their triggering jobs.
+  hasUnfilteredJobFor =
+    eventPred:
+    lib.any (
+      job:
+      job.triggers == [ ]
+      && lib.any (b: eventPred b && b.changes.paths == [ ]) (lib.attrValues job.branches)
+    ) (lib.attrValues enabledJobs);
+
   pushPaths = lib.naturalSort (
     lib.unique (
       jobChangePathsFor (b: b.triggers.onPush)
@@ -209,7 +219,9 @@ in
           union of every enabled job's own `branches.*.changes.paths`,
           `changes.extraPaths`, and `pathTriggers.extraPaths`. Only applied
           when `autoTriggers` enables the event and it has branches from
-          `branches.*.triggers`.
+          `branches.*.triggers`, and skipped for an event when a job it
+          triggers has neither `changes.paths` nor `triggers`, since that job
+          runs on any change.
 
           This is a workflow-level filter: GitHub skips the run before jobs
           start. It is independent from the `changes` job, which gates jobs
@@ -405,12 +417,14 @@ in
       && config.github-actions.autoTriggers.enable
       && pushBranches != [ ]
       && pushPaths != [ ]
+      && !hasUnfilteredJobFor (b: b.triggers.onPush)
     ) { github-actions.settings.on.push.paths = lib.mkDefault pushPaths; })
     (lib.mkIf (
       config.github-actions.pathTriggers.enable
       && config.github-actions.autoTriggers.pullRequest.enable
       && pullRequestBranches != [ ]
       && pullRequestPaths != [ ]
+      && !hasUnfilteredJobFor (b: b.triggers.onMergeRequest)
     ) { github-actions.settings.on.pull_request.paths = lib.mkDefault pullRequestPaths; })
     (lib.mkIf (workflowCall != { }) {
       github-actions.settings.on.workflow_call = workflowCall;

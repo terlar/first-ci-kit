@@ -110,4 +110,69 @@
       "x.nix"
     ];
   };
+
+  # A job triggered by an event without changes.paths runs on any change, so
+  # that event gets no path filter. Other events keep theirs.
+  test-github-actions-path-triggers-skip-event-with-unfiltered-job = {
+    expr =
+      let
+        result = test-lib.eval-github-actions {
+          jobs = {
+            lint.branches.default.triggers.onMergeRequest = true;
+            deploy.branches.default = {
+              triggers = {
+                onPush = true;
+                onMergeRequest = true;
+              };
+              changes.paths = [ "a/**" ];
+            };
+          };
+        };
+      in
+      {
+        push = result.on.push.paths or null;
+        pull_request = result.on.pull_request.paths or null;
+      };
+    expected = {
+      push = [ "a/**" ];
+      pull_request = null;
+    };
+  };
+
+  # A disabled unfiltered job does not suppress the filter.
+  test-github-actions-path-triggers-ignores-disabled-unfiltered-job = {
+    expr =
+      (test-lib.eval-github-actions {
+        jobs = {
+          lint = {
+            enable = false;
+            branches.default.triggers.onPush = true;
+          };
+          deploy.branches.default = {
+            triggers.onPush = true;
+            changes.paths = [ "a/**" ];
+          };
+        };
+      }).on.push.paths;
+    expected = [ "a/**" ];
+  };
+
+  # A job without own paths but with triggers follows its triggering jobs, so
+  # it does not suppress the filter.
+  test-github-actions-path-triggers-keeps-filter-for-triggered-job = {
+    expr =
+      (test-lib.eval-github-actions {
+        jobs = {
+          deploy.branches.default = {
+            triggers.onPush = true;
+            changes.paths = [ "a/**" ];
+          };
+          smoke-test = {
+            branches.default.triggers.onPush = true;
+            triggers = [ "deploy" ];
+          };
+        };
+      }).on.push.paths;
+    expected = [ "a/**" ];
+  };
 }
