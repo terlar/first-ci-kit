@@ -89,6 +89,8 @@
   perSystem =
     { config, pkgs, ... }:
     {
+      devshells.default.commands = [ { package = pkgs.adr-tools; } ];
+
       pre-commit.check.enable = false;
       pre-commit.settings.hooks = {
         conform.enable = true;

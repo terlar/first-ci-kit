@@ -21,6 +21,7 @@ policies:
           - style
           - test
         scopes:
+          - adr
           - extra
           - github
           - gitlab
