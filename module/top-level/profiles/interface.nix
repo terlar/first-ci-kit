@@ -1,0 +1,118 @@
+{ lib, config, ... }:
+
+let
+  inherit (lib) types;
+  cfg = config;
+in
+{
+  options = {
+    profiles = lib.mkOption {
+      type = types.attrsOf (
+        types.submodule {
+          options.packages = lib.mkOption {
+            type = types.functionTo (types.listOf types.package);
+            description = ''
+              Packages included in the profile, selected from nixpkgs merged
+              with the flake's own `packages`.
+            '';
+            example = lib.literalExpression "ps: [ ps.renovate ps.nix-update ]";
+          };
+        }
+      );
+      default = { };
+      description = ''
+        CI profiles: named sets of tools that jobs put on `PATH` from a
+        prebuilt store path instead of evaluating the flake. Each becomes
+        `packages.profile-<name>` (a `buildEnv` of `/bin`). Jobs select one
+        with `profile`; the store paths are recorded in
+        `profileRegistry.file` by the `first-ci-kit-profile-registry` hook.
+      '';
+    };
+
+    profileRegistry = {
+      file = lib.mkOption {
+        type = types.str;
+        default = "profile-registry.json";
+        description = "Registry file mapping `profile-<name>` to its store path, relative to the repository root.";
+        example = "ci/profile-registry.json";
+      };
+      system = lib.mkOption {
+        type = types.str;
+        default = "x86_64-linux";
+        description = "System whose profile store paths are recorded in the registry (the CI runners' system).";
+      };
+    };
+
+    profileCache = {
+      url = lib.mkOption {
+        type = types.nullOr types.str;
+        default = null;
+        description = "Binary cache URL queried by the default `isCached` check.";
+        example = "https://example.cachix.org";
+      };
+
+      isCached = lib.mkOption {
+        type = types.lines;
+        default =
+          if cfg.profileCache.url == null then
+            "false"
+          else
+            ''nix path-info --store ${lib.escapeShellArg cfg.profileCache.url} "$1" >/dev/null 2>&1'';
+        defaultText = lib.literalMD "`nix path-info --store <url>`, or always false without `url`";
+        description = ''
+          Body of a bash function deciding whether store path `$1` is in the
+          cache, used to skip warming cached profiles.
+        '';
+        example = lib.literalExpression ''
+          '''
+            nix store verify --no-contents --recursive --store "$NIX_CACHE_URL" \
+              --trusted-public-keys "$NIX_CACHE_PUBLIC_KEY" "$1" >/dev/null 2>&1
+          '''
+        '';
+      };
+
+      warmup = {
+        enable = lib.mkEnableOption "a job building every profile so the cache holds it";
+        pipeline = lib.mkOption {
+          type = types.str;
+          default = "default";
+          description = "Pipeline the warmup job is added to.";
+        };
+        jobName = lib.mkOption {
+          type = types.str;
+          default = "warm-profile-cache";
+          description = "Name of the warmup job.";
+        };
+        job = lib.mkOption {
+          type = types.deferredModule;
+          default = { };
+          description = ''
+            Job module merged into the warmup job: setup steps (e.g. a step
+            block with cache write access, which run before the profile
+            steps), triggers and change paths (typically the registry file
+            and `flake.lock`).
+          '';
+          example = lib.literalExpression ''
+            {
+              steps = [ { block = "nix-setup"; } ];
+              branches.main.triggers.onPush = true;
+              branches.main.changes.paths = [ "profile-registry.json" "flake.lock" ];
+            }
+          '';
+        };
+        uploadFlakeInputs = lib.mkEnableOption ''
+          uploading flake inputs to the cache. Inputs are fetched, not built,
+          so build-hook uploaders never push them, yet the evaluation
+          fallback needs them
+        '';
+        uploadCommand = lib.mkOption {
+          type = types.str;
+          default = if cfg.profileCache.url == null then "" else "nix copy --to ${cfg.profileCache.url}";
+          defaultText = lib.literalExpression ''"nix copy --to ''${profileCache.url}"'';
+          description = "Command uploading store paths given as arguments, used for flake inputs.";
+          example = "cachix push example";
+        };
+      };
+    };
+  };
+}

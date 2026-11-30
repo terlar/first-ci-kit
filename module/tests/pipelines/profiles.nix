@@ -1,0 +1,176 @@
+{ lib, ... }:
+
+let
+  eval =
+    modules:
+    (lib.evalModules {
+      modules = [ ../../top-level ] ++ modules;
+    }).config;
+
+  # `packages` throws: rendering must never apply it (stays free of nixpkgs).
+  profiles = {
+    profiles.tools.packages = _: throw "profile packages applied during rendering";
+    profileRegistry.file = "ci/registry.json";
+  };
+
+  ghSteps =
+    cfg: pipeline: job:
+    cfg.pipelines.${pipeline}.github-actions.settings.jobs.${job}.steps;
+  runs = steps: lib.remove "actions/checkout@v7" (map (s: s.run or s.uses or null) steps);
+  hasInfix = infix: lib.any (s: s != null && lib.hasInfix infix s);
+in
+{
+  test-profiles-github-enter-step-order = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            pipelines.p.jobs.j = {
+              profile = "tools";
+              steps = [ { run = "setup"; } ];
+              commands = [ "tool --version" ];
+            };
+          }
+        ];
+        r = runs (ghSteps cfg "p" "j");
+      in
+      {
+        first = lib.elemAt r 0;
+        enter = hasInfix "profile_enter tools" [ (lib.elemAt r 1) ];
+        registry = hasInfix "PROFILE_REGISTRY=ci/registry.json" [ (lib.elemAt r 1) ];
+        last = lib.last r;
+      };
+    expected = {
+      first = "setup";
+      enter = true;
+      registry = true;
+      last = "tool --version";
+    };
+  };
+
+  test-profiles-github-native-action = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            pipelines.p = {
+              github-actions.stepBlocks.mode = "native";
+              jobs.j = {
+                profile = "tools";
+                checkout = true;
+              };
+            };
+          }
+        ];
+      in
+      {
+        uses = lib.elem "./.github/actions/profile-enter" (runs (ghSteps cfg "p" "j"));
+        action = hasInfix "profile_enter '\${{ inputs.profile }}'" (
+          map (s: s.run or null) cfg.pipelines.p.github-actions.actions.profile-enter.runs.steps
+        );
+      };
+    expected = {
+      uses = true;
+      action = true;
+    };
+  };
+
+  test-profiles-gitlab-enter-before-commands = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            pipelines.p.jobs.j = {
+              profile = "tools";
+              commands = [ "tool --version" ];
+            };
+          }
+        ];
+        script = cfg.pipelines.p.gitlab-ci.settings.j.script;
+      in
+      {
+        enter = hasInfix "profile_enter tools" [ (lib.head script) ];
+        last = lib.last script;
+      };
+    expected = {
+      enter = true;
+      last = "tool --version";
+    };
+  };
+
+  test-profiles-unknown-profile = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          { pipelines.p.jobs.j.profile = "nope"; }
+        ];
+      in
+      (builtins.tryEval (builtins.deepSeq (ghSteps cfg "p" "j") true)).success;
+    expected = false;
+  };
+
+  test-profiles-no-block-without-profiles = {
+    expr = (eval [ { pipelines.p = { }; } ]).pipelines.p.stepBlocks ? profile-enter;
+    expected = false;
+  };
+
+  test-profiles-warmup = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            profiles.more.packages = _: throw "applied";
+            profileCache = {
+              url = "https://example.cachix.org";
+              warmup = {
+                enable = true;
+                pipeline = "p";
+                uploadFlakeInputs = true;
+                job.steps = [ { run = "setup"; } ];
+              };
+            };
+            pipelines.p = { };
+          }
+        ];
+        r = runs (ghSteps cfg "p" "warm-profile-cache");
+      in
+      {
+        first = lib.elemAt r 0;
+        more = hasInfix "profile_cache more" [ (lib.elemAt r 1) ];
+        tools = hasInfix "profile_cache tools" [ (lib.elemAt r 2) ];
+        isCached = hasInfix "nix path-info --store https://example.cachix.org" [ (lib.elemAt r 1) ];
+        upload = hasInfix "xargs -r nix copy --to https://example.cachix.org" [ (lib.elemAt r 3) ];
+      };
+    expected = {
+      first = "setup";
+      more = true;
+      tools = true;
+      isCached = true;
+      upload = true;
+    };
+  };
+
+  test-profiles-warmup-upload-needs-command = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            profileCache.warmup = {
+              enable = true;
+              pipeline = "p";
+              uploadFlakeInputs = true;
+            };
+            pipelines.p = { };
+          }
+        ];
+      in
+      (builtins.tryEval (builtins.deepSeq (ghSteps cfg "p" "warm-profile-cache") true)).success;
+    expected = false;
+  };
+}

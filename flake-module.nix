@@ -1,5 +1,8 @@
 { config, lib, ... }:
 
+let
+  cfg = config.first-ci-kit;
+in
 {
   options.first-ci-kit = lib.mkOption {
     type = lib.types.submoduleWith { modules = [ ./module/top-level ]; };
@@ -8,7 +11,7 @@
   };
 
   config.perSystem =
-    { pkgs, ... }:
+    { config, pkgs, ... }:
     let
       # Collect top-level pipeline files for a given backend getter.
       # Returns a list of { name = "<key>.yml"; path = <drv>; } suitable for linkFarm.
@@ -19,10 +22,10 @@
         lib.mapAttrsToList (name: value: {
           name = "${name}.yml";
           path = getter value;
-        }) config.first-ci-kit.pipelines;
+        }) cfg.pipelines;
 
       # Top-level pipelines (with their children) that generate GitHub Actions.
-      githubActionsPipelines = lib.pipe config.first-ci-kit.pipelines [
+      githubActionsPipelines = lib.pipe cfg.pipelines [
         (lib.filterAttrs (_: p: p.github-actions.generate))
         lib.attrValues
         (lib.concatMap (p: [ p ] ++ lib.attrValues p.pipelines))
@@ -48,8 +51,20 @@
       ];
     in
     {
-      packages.gha-path-changes = pkgs.callPackage ./packages/gha-path-changes { };
-      packages.gha-job-summary = pkgs.callPackage ./packages/gha-job-summary { };
+      packages = {
+        gha-path-changes = pkgs.callPackage ./packages/gha-path-changes { };
+        gha-job-summary = pkgs.callPackage ./packages/gha-job-summary { };
+      }
+      // lib.mapAttrs' (
+        name: profile:
+        lib.nameValuePair "profile-${name}" (
+          pkgs.buildEnv {
+            name = "profile-${name}";
+            pathsToLink = [ "/bin" ];
+            paths = profile.packages (pkgs // config.packages);
+          }
+        )
+      ) cfg.profiles;
 
       legacyPackages = lib.mkMerge [
         # Child pipeline legacyPackages for GitLab CI: ci-pipeline-gitlab-ci-{parent}-{child}
@@ -61,7 +76,7 @@
               name = "ci-pipeline-gitlab-ci-${parentName}-${childName}";
               value = childValue.gitlab-ci.file;
             }) parentValue.pipelines
-          ) config.first-ci-kit.pipelines
+          ) cfg.pipelines
         ))
 
         # Bundle packages: one derivation per backend containing all pipeline files.

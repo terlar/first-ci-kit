@@ -5,7 +5,10 @@ let
   ci-lib = import ../lib { inherit lib; };
 in
 {
-  imports = [ ./interface.nix ];
+  imports = [
+    ./interface.nix
+    ./profiles
+  ];
 
   options.pipelines = lib.mkOption {
     type = lib.types.lazyAttrsOf (

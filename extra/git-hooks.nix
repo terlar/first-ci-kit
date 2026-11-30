@@ -7,6 +7,17 @@
 
 let
   inherit (lib) types;
+  inherit (config.first-ci-kit) profileRegistry;
+
+  nixFiles = "(\\.nix$|(^|/)flake\\.lock$)";
+
+  # Plain builtins: no lib inside `nix eval --apply`.
+  profileOutPaths = ''
+    ps:
+    builtins.mapAttrs (_: p: p.outPath) (
+      removeAttrs ps (builtins.filter (n: builtins.substring 0 8 n != "profile-") (builtins.attrNames ps))
+    )
+  '';
 
   extendHooks =
     {
@@ -16,6 +27,19 @@ let
       ...
     }:
     let
+      mkHook =
+        {
+          name,
+          description,
+          package,
+        }:
+        {
+          inherit name description package;
+          entry = lib.getExe package;
+          files = lib.mkDefault nixFiles;
+          pass_filenames = false;
+        };
+
       # Build a shell script that evaluates all pipelines in one nix build call
       # by referencing the bundle derivation, then copies each file to its destination.
       writePipelineGenerator =
@@ -29,14 +53,12 @@ let
           runtimeInputs = [ pkgs.yq-go ];
           text =
             let
-              copyPipeline = name: outputPath: ''
-                mkdir -p "$(dirname "${outputPath}")"
-                yq --prettyPrint --output-format yaml "$bundle/${name}.yml" > "${outputPath}"
+              copy = src: outputPath: ''
+                mkdir -p "$(dirname ${lib.escapeShellArg outputPath})"
+                yq --prettyPrint --output-format yaml "$bundle"/${lib.escapeShellArg src} > ${lib.escapeShellArg outputPath}
               '';
-              copyAction = name: outputPath: ''
-                mkdir -p "$(dirname "${outputPath}")"
-                yq --prettyPrint --output-format yaml "$bundle/actions/${name}/action.yml" > "${outputPath}"
-              '';
+              copyPipeline = name: copy "${name}.yml";
+              copyAction = name: copy "actions/${name}/action.yml";
             in
             ''
               bundle="$(nix build --extra-experimental-features 'nix-command flakes' \
@@ -44,8 +66,8 @@ let
                 .#ci-pipelines-${backend}
               )"
             ''
-            + lib.concatStringsSep "\n" (lib.mapAttrsToList copyPipeline pipelines)
-            + lib.concatStringsSep "\n" (lib.mapAttrsToList copyAction actions);
+            + lib.concatStrings (lib.mapAttrsToList copyPipeline pipelines)
+            + lib.concatStrings (lib.mapAttrsToList copyAction actions);
         };
     in
     {
@@ -63,7 +85,7 @@ let
                 description = "Pipeline name to output path mapping.";
                 example = lib.literalExpression ''
                   {
-                    default = ".github/workflows/ci.yaml";
+                    default = ".github/workflows/ci.yml";
                     nightly = ".github/workflows/nightly.yaml";
                   }
                 '';
@@ -106,28 +128,41 @@ let
       };
 
       config.hooks = {
-        first-ci-kit-gen-github-actions = {
+        first-ci-kit-gen-github-actions = mkHook {
           name = "generate-github-actions";
           description = "generate GitHub Actions workflow";
           package = writePipelineGenerator {
             backend = "github-actions";
             inherit (config.hooks.first-ci-kit-gen-github-actions.settings) pipelines actions;
           };
-          entry = "${config.hooks.first-ci-kit-gen-github-actions.package}/bin/generate-github-actions";
-          files = lib.mkDefault "(\\.nix$|(^|/)flake\\.lock$)";
-          pass_filenames = false;
         };
 
-        first-ci-kit-gen-gitlab-ci = {
+        first-ci-kit-gen-gitlab-ci = mkHook {
           name = "generate-gitlab-ci";
           description = "generate GitLab CI pipeline";
           package = writePipelineGenerator {
             backend = "gitlab-ci";
             inherit (config.hooks.first-ci-kit-gen-gitlab-ci.settings) pipelines;
           };
-          entry = "${config.hooks.first-ci-kit-gen-gitlab-ci.package}/bin/generate-gitlab-ci";
-          files = lib.mkDefault "(\\.nix$|(^|/)flake\\.lock$)";
-          pass_filenames = false;
+        };
+
+        first-ci-kit-profile-registry = mkHook {
+          name = "profile-registry";
+          description = "record CI profile store paths";
+          package = pkgs.writeShellApplication {
+            name = "profile-registry";
+            runtimeInputs = [ pkgs.yq-go ];
+            text = ''
+              out=${lib.escapeShellArg profileRegistry.file}
+              tmp="$(mktemp "$out.XXXXXX")"
+              trap 'rm -f "$tmp"' EXIT
+              nix eval --extra-experimental-features 'nix-command flakes' --json \
+                .#packages.${profileRegistry.system} \
+                --apply ${lib.escapeShellArg profileOutPaths} \
+                | yq --input-format json --output-format json > "$tmp"
+              mv "$tmp" "$out"
+            '';
+          };
         };
       };
     };
@@ -161,35 +196,105 @@ in
     };
   };
 
-  config = lib.mkIf config.first-ci-kit.autoConfigureHooks {
-    # Auto-populate settings.pipelines for the pre-commit hooks from pipeline
-    # definitions.  The default pipeline uses well-known root output paths;
-    # all other pipelines follow the name-based convention so they require no
-    # manual hook configuration.
-    perSystem.pre-commit.settings.hooks = {
-      first-ci-kit-gen-github-actions.settings.pipelines = lib.pipe config.first-ci-kit.pipelines [
-        (lib.filterAttrs (_: pipeline: pipeline.github-actions.generate))
-        (lib.mapAttrs (
-          name: _: lib.mkDefault ".github/workflows/${if name == "default" then "ci" else name}.yml"
-        ))
-      ];
+  config = lib.mkMerge [
+    {
+      # Lazy pre-commit hooks for CI profiles: a profile carries
+      # pre-commit-config-lazy, and each hook fetches its closure on first run.
+      perSystem =
+        { config, pkgs, ... }:
+        let
+          enabledHooks = lib.filterAttrs (_: hook: hook.enable) config.pre-commit.settings.hooks;
 
-      first-ci-kit-gen-github-actions.settings.actions = lib.pipe config.first-ci-kit.pipelines [
-        (lib.filterAttrs (_: pipeline: pipeline.github-actions.generate))
-        lib.attrValues
-        (lib.concatMap (p: [ p ] ++ lib.attrValues p.pipelines))
-        (map (p: p.github-actions.actions))
-        lib.mergeAttrsList
-        (lib.mapAttrs (n: _: lib.mkDefault ".github/actions/${n}/action.yml"))
-      ];
+          # Keyed by hook.id (may differ from the attr name), matching rawConfig.
+          hookPackages = lib.mapAttrs' (
+            _: hook:
+            lib.nameValuePair "pre-commit-hook-${hook.id}" (
+              pkgs.writeShellScript "pre-commit-hook-${hook.id}" ''exec ${hook.entry} "$@"''
+            )
+          ) enabledHooks;
 
-      first-ci-kit-gen-gitlab-ci.settings.pipelines = lib.pipe config.first-ci-kit.pipelines [
-        (lib.filterAttrs (_: pipeline: pipeline.gitlab-ci.generate))
-        (lib.mapAttrs (
-          name: pipeline:
-          lib.mkDefault (if name == "default" then ".gitlab-ci.yml" else pipeline.gitlab-ci.templatePath)
-        ))
-      ];
-    };
-  };
+          lazyHook = pkgs.writeShellApplication {
+            name = "pre-commit-lazy-hook";
+            # nix and nix-store come from the host (CI runner).
+            runtimeInputs = [ pkgs.flock ];
+            text = ''
+              id="$1" path="$2"
+              shift 2
+              if ! nix-store --realise "$path" >/dev/null 2>&1; then
+                # Hooks run in parallel: build all closures once, under a lock.
+                exec 9>"''${TMPDIR:-/tmp}/pre-commit-hook-closures.lock"
+                flock 9
+                if ! nix-store --realise "$path" >/dev/null 2>&1; then
+                  echo "pre-commit-hook-$id not in nix cache, building hook closures from flake" >&2
+                  nix build --extra-experimental-features 'nix-command flakes' --no-link .#pre-commit-hook-closures
+                fi
+                flock -u 9
+              fi
+              exec "$path" "$@"
+            '';
+          };
+
+          inherit (config.pre-commit.settings) rawConfig;
+          lazyEntry =
+            hook:
+            hook
+            // {
+              # Context discarded so the config does not pull every hook closure.
+              entry = "${lib.getExe lazyHook} ${hook.id} ${
+                builtins.unsafeDiscardStringContext hookPackages."pre-commit-hook-${hook.id}".outPath
+              }";
+            };
+        in
+        {
+          legacyPackages = hookPackages // {
+            pre-commit-hook-closures = pkgs.linkFarm "pre-commit-hook-closures" (
+              lib.mapAttrs' (name: lib.nameValuePair "bin/${name}") hookPackages
+            );
+            pre-commit-config-lazy = (pkgs.formats.json { }).generate "pre-commit-config-lazy.json" (
+              rawConfig
+              // {
+                repos = map (repo: repo // { hooks = map lazyEntry repo.hooks; }) rawConfig.repos;
+              }
+            );
+          };
+        };
+    }
+
+    (lib.mkIf config.first-ci-kit.autoConfigureHooks (
+      let
+        ghPipelines = lib.filterAttrs (
+          _: pipeline: pipeline.github-actions.generate
+        ) config.first-ci-kit.pipelines;
+      in
+      {
+        # Auto-populate settings.pipelines for the pre-commit hooks from pipeline
+        # definitions.  The default pipeline uses well-known root output paths;
+        # all other pipelines follow the name-based convention so they require no
+        # manual hook configuration.
+        perSystem.pre-commit.settings.hooks = {
+          first-ci-kit-gen-github-actions.settings.pipelines = lib.pipe ghPipelines [
+            (lib.mapAttrs (
+              name: _: lib.mkDefault ".github/workflows/${if name == "default" then "ci" else name}.yml"
+            ))
+          ];
+
+          first-ci-kit-gen-github-actions.settings.actions = lib.pipe ghPipelines [
+            lib.attrValues
+            (lib.concatMap (p: [ p ] ++ lib.attrValues p.pipelines))
+            (map (p: p.github-actions.actions))
+            lib.mergeAttrsList
+            (lib.mapAttrs (n: _: lib.mkDefault ".github/actions/${n}/action.yml"))
+          ];
+
+          first-ci-kit-gen-gitlab-ci.settings.pipelines = lib.pipe config.first-ci-kit.pipelines [
+            (lib.filterAttrs (_: pipeline: pipeline.gitlab-ci.generate))
+            (lib.mapAttrs (
+              name: pipeline:
+              lib.mkDefault (if name == "default" then ".gitlab-ci.yml" else pipeline.gitlab-ci.templatePath)
+            ))
+          ];
+        };
+      }
+    ))
+  ];
 }

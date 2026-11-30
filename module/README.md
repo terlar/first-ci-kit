@@ -169,6 +169,368 @@ lazy attribute set of (submodule)
 
 
 
+## first-ci-kit\.profileCache\.isCached
+
+
+
+Body of a bash function deciding whether store path ` $1 ` is in the
+cache, used to skip warming cached profiles\.
+
+
+
+*Type:*
+strings concatenated with “\\n”
+
+
+
+*Default:*
+` nix path-info --store <url> `, or always false without ` url `
+
+
+
+*Example:*
+
+```nix
+''
+  nix store verify --no-contents --recursive --store "$NIX_CACHE_URL" \
+    --trusted-public-keys "$NIX_CACHE_PUBLIC_KEY" "$1" >/dev/null 2>&1
+''
+
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profileCache\.url
+
+
+
+Binary cache URL queried by the default ` isCached ` check\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+"https://example.cachix.org"
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profileCache\.warmup\.enable
+
+
+
+Whether to enable a job building every profile so the cache holds it\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profileCache\.warmup\.job
+
+
+
+Job module merged into the warmup job: setup steps (e\.g\. a step
+block with cache write access, which run before the profile
+steps), triggers and change paths (typically the registry file
+and ` flake.lock `)\.
+
+
+
+*Type:*
+module
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  steps = [ { block = "nix-setup"; } ];
+  branches.main.triggers.onPush = true;
+  branches.main.changes.paths = [ "profile-registry.json" "flake.lock" ];
+}
+
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profileCache\.warmup\.jobName
+
+
+
+Name of the warmup job\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"warm-profile-cache"
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profileCache\.warmup\.pipeline
+
+
+
+Pipeline the warmup job is added to\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"default"
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profileCache\.warmup\.uploadCommand
+
+
+
+Command uploading store paths given as arguments, used for flake inputs\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"nix copy --to ${profileCache.url}"
+```
+
+
+
+*Example:*
+
+```nix
+"cachix push example"
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profileCache\.warmup\.uploadFlakeInputs
+
+
+
+Whether to enable uploading flake inputs to the cache\. Inputs are fetched, not built,
+so build-hook uploaders never push them, yet the evaluation
+fallback needs them
+\.
+
+
+
+*Type:*
+boolean
+
+
+
+*Default:*
+
+```nix
+false
+```
+
+
+
+*Example:*
+
+```nix
+true
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profileRegistry\.file
+
+
+
+Registry file mapping ` profile-<name> ` to its store path, relative to the repository root\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"profile-registry.json"
+```
+
+
+
+*Example:*
+
+```nix
+"ci/profile-registry.json"
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profileRegistry\.system
+
+
+
+System whose profile store paths are recorded in the registry (the CI runners’ system)\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"x86_64-linux"
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profiles
+
+
+
+CI profiles: named sets of tools that jobs put on ` PATH ` from a
+prebuilt store path instead of evaluating the flake\. Each becomes
+` packages.profile-<name> ` (a ` buildEnv ` of ` /bin `)\. Jobs select one
+with ` profile `; the store paths are recorded in
+` profileRegistry.file ` by the ` first-ci-kit-profile-registry ` hook\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profiles\.\<name>\.packages
+
+
+
+Packages included in the profile, selected from nixpkgs merged
+with the flake’s own ` packages `\.
+
+
+
+*Type:*
+function that evaluates to a(n) list of package
+
+
+
+*Example:*
+
+```nix
+ps: [ ps.renovate ps.nix-update ]
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
 ## first-ci-kit\.stepBlocks
 
 
@@ -3924,6 +4286,40 @@ list of string
   ". ./profile-tofu.sh"
 ]
 
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.profile
+
+
+
+CI profile (top-level ` profiles `) whose tools are put on ` PATH `
+after the job’s own steps and before ` commands `, via the
+` profile-enter ` step block\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+"renovate"
 ```
 
 *Declared by:*

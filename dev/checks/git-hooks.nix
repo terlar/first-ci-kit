@@ -6,7 +6,7 @@
 
 let
   # Evaluated in isolation so the fixture pipeline is not generated into this repo.
-  hooks =
+  perSystem =
     (inputs.flake-parts.lib.evalFlakeModule { inputs.self = { }; } {
       systems = [ pkgs.stdenv.hostPlatform.system ];
       imports = [
@@ -27,7 +27,8 @@ let
           };
         };
       };
-    }).config.allSystems.${pkgs.stdenv.hostPlatform.system}.pre-commit.settings.hooks;
+    }).config.allSystems.${pkgs.stdenv.hostPlatform.system};
+  inherit (perSystem.pre-commit.settings) hooks;
   gh = hooks.first-ci-kit-gen-github-actions;
   gl = hooks.first-ci-kit-gen-gitlab-ci;
 
@@ -48,6 +49,10 @@ let
 
     "github-actions: actions auto-configured" =
       gh.settings.actions.greet == ".github/actions/greet/action.yml";
+
+    "profile-registry: hook name" = hooks.first-ci-kit-profile-registry.name == "profile-registry";
+    "lazy hooks: closures package" = perSystem.legacyPackages ? pre-commit-hook-closures;
+    "lazy hooks: config package" = perSystem.legacyPackages ? pre-commit-config-lazy;
   };
 in
 pkgs.runCommand "test-git-hooks" { } (
