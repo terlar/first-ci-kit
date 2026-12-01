@@ -101,6 +101,37 @@ in
     };
   };
 
+  test-profiles-process-compose-enter-before-commands = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            pipelines.p.jobs.j = {
+              profile = "tools";
+              commands = [ "tool --version" ];
+            };
+          }
+        ];
+        # One command string: one shell, so profile_enter's PATH export carries.
+        command =
+          (lib.evalModules {
+            modules = [
+              { _module.freeformType = lib.types.anything; }
+              cfg.pipelines.p.process-compose.settings
+            ];
+          }).config.processes.j.command;
+      in
+      {
+        enter = lib.hasInfix "profile_enter tools" command;
+        last = lib.last (lib.splitString "\n" command);
+      };
+    expected = {
+      enter = true;
+      last = "tool --version";
+    };
+  };
+
   test-profiles-unknown-profile = {
     expr =
       let
@@ -152,6 +183,38 @@ in
       tools = true;
       checkCommand = true;
       upload = true;
+    };
+  };
+
+  test-profiles-warmup-gitlab = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            profileCache = {
+              url = "https://example.cachix.org";
+              warmup = {
+                enable = true;
+                pipeline = "p";
+                uploadFlakeInputs = true;
+                job.commands = [ "after" ];
+              };
+            };
+            pipelines.p = { };
+          }
+        ];
+        script = cfg.pipelines.p.gitlab-ci.settings.warm-profile-cache.script;
+      in
+      {
+        cache = hasInfix "profile_cache tools" script;
+        upload = hasInfix "xargs -r nix copy --to https://example.cachix.org" script;
+        last = lib.last script;
+      };
+    expected = {
+      cache = true;
+      upload = true;
+      last = "after";
     };
   };
 
