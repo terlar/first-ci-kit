@@ -102,7 +102,7 @@ in
         script = cfg.pipelines.p.gitlab-ci.settings.j.script;
       in
       {
-        enter = hasInfix "profile_enter tools" [ (lib.head script) ];
+        enter = hasInfix "profile_enter tools" (lib.init script);
         last = lib.last script;
       };
     expected = {

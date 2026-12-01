@@ -75,7 +75,6 @@ in
           { inputs }:
           [
             {
-              name = "Cache profile-${inputs.profile}";
               run = mkRun {
                 functions = [
                   "profile_path"
@@ -94,7 +93,6 @@ in
         description = "Upload flake inputs to the cache";
         steps = _: [
           {
-            name = "Upload flake inputs";
             run =
               lib.throwIf (warmup.uploadCommand == "")
                 "first-ci-kit: profileCache.warmup.uploadFlakeInputs needs profileCache.url or uploadCommand"
@@ -119,10 +117,14 @@ in
         # Between the job's own (setup) steps and its commands (mkAfter).
         steps = lib.mkOrder 1400 (
           map (name: {
+            name = "Cache profile ${name}";
             block = "profile-cache";
             inputs.profile = name;
           }) profileNames
-          ++ lib.optional warmup.uploadFlakeInputs { block = "profile-upload-flake-inputs"; }
+          ++ lib.optional warmup.uploadFlakeInputs {
+            name = "Upload flake inputs";
+            block = "profile-upload-flake-inputs";
+          }
         );
       };
     })
