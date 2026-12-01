@@ -4,30 +4,35 @@ let
   cfg = config;
   profileNames = lib.attrNames cfg.profiles;
 
-  # Comments (except shellcheck directives) and blank lines dropped: inlined into every step.
-  # shortcut: line-based, so main.bash must not use heredocs or multi-line strings with such lines.
-  functions = lib.pipe ../../../packages/profile-scripts/main.bash [
-    builtins.readFile
-    (lib.splitString "\n")
-    (lib.filter (
-      line:
-      builtins.match "[[:space:]]*(#.*)?" line == null
-      || builtins.match "[[:space:]]*# shellcheck .*" line != null
-    ))
-    (lib.concatStringsSep "\n")
-  ];
-
-  # Script text rendered into steps; see packages/profile-scripts/main.bash.
-  # Never reads the registry or applies `packages`: rendering stays free of nixpkgs.
-  script =
-    call:
-    lib.concatStringsSep "\n" [
-      "PROFILE_REGISTRY=${lib.escapeShellArg cfg.profileRegistry.file}"
-      "PROFILE_SYSTEM=${lib.escapeShellArg cfg.profileRegistry.system}"
-      functions
-      ''profile_is_cached() { ${cfg.profileCache.checkCommand} "$1" >/dev/null 2>&1; }''
-      call
+  # Function `name` from packages/profile-scripts/<name>.bash. Sourced into
+  # steps, so the functions never call exit or change shell options.
+  # Comments (except shellcheck disable directives) and blank lines dropped.
+  # shortcut: line-based, so the scripts must not use heredocs; parse properly if they do.
+  readFunction =
+    name:
+    lib.pipe ../../../packages/profile-scripts/${name}.bash [
+      builtins.readFile
+      (lib.splitString "\n")
+      (lib.filter (
+        line:
+        builtins.match "[[:space:]]*(#.*)?" line == null
+        || builtins.match "[[:space:]]*# shellcheck disable.*" line != null
+      ))
+      lib.concatLines
     ];
+
+  # `run` text for a step: registry variables, the named functions, then `call`.
+  # Never reads the registry or applies `packages`: rendering stays free of nixpkgs.
+  mkRun =
+    { functions, call }:
+    lib.concatStrings (
+      [
+        "PROFILE_REGISTRY=${lib.escapeShellArg cfg.profileRegistry.file}\n"
+        "PROFILE_SYSTEM=${lib.escapeShellArg cfg.profileRegistry.system}\n"
+      ]
+      ++ map readFunction functions
+      ++ [ call ]
+    );
 
   checkProfile =
     name:
@@ -48,7 +53,17 @@ in
         inputs.profile.description = "Profile name";
         steps =
           { inputs }:
-          [ { run = script "profile_enter ${lib.escapeShellArg (checkProfile inputs.profile)}"; } ];
+          [
+            {
+              run = mkRun {
+                functions = [
+                  "profile_path"
+                  "profile_enter"
+                ];
+                call = "profile_enter ${lib.escapeShellArg (checkProfile inputs.profile)}";
+              };
+            }
+          ];
       };
     })
 
@@ -61,7 +76,16 @@ in
           [
             {
               name = "Cache profile-${inputs.profile}";
-              run = script "profile_cache ${lib.escapeShellArg (checkProfile inputs.profile)}";
+              run = mkRun {
+                functions = [
+                  "profile_path"
+                  "profile_cache"
+                ];
+                call = ''
+                  profile_is_cached() { ${cfg.profileCache.checkCommand} "$1" >/dev/null 2>&1; }
+                  profile_cache ${lib.escapeShellArg (checkProfile inputs.profile)}
+                '';
+              };
             }
           ];
       };
@@ -75,10 +99,13 @@ in
             run =
               lib.throwIf (warmup.uploadCommand == "")
                 "first-ci-kit: profileCache.warmup.uploadFlakeInputs needs profileCache.url or uploadCommand"
-                (script ''
-                  paths=$(profile_flake_input_paths) || exit 1
-                  xargs -r ${warmup.uploadCommand} <<<"$paths"
-                '');
+                (mkRun {
+                  functions = [ "profile_flake_input_paths" ];
+                  call = ''
+                    paths=$(profile_flake_input_paths) || exit 1
+                    xargs -r ${warmup.uploadCommand} <<<"$paths"
+                  '';
+                });
           }
         ];
       };

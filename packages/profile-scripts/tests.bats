@@ -1,5 +1,5 @@
 #!/usr/bin/env bats
-# Tests for main.bash with nix and nix-store mocked.
+# Tests for the profile functions with nix and nix-store mocked.
 
 setup() {
 	cd "$BATS_TEST_TMPDIR"
@@ -9,7 +9,6 @@ setup() {
 	unset GITHUB_PATH
 
 	nix() {
-		[[ $1 == --extra-experimental-features ]] && shift 2
 		echo "nix $*" >>"$calls"
 		case "$1" in
 		eval)
@@ -32,8 +31,10 @@ setup() {
 	profile_is_cached() { [[ -n ${MOCK_CACHED:-} ]]; }
 	export -f nix nix-store
 
-	# shellcheck source=/dev/null
-	source "$SCRIPT"
+	for f in "$SCRIPT_DIR"/*.bash; do
+		# shellcheck source=/dev/null
+		source "$f"
+	done
 }
 
 @test "profile_path is empty without a registry file" {

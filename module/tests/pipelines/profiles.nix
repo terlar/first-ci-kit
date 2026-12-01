@@ -18,6 +18,16 @@ let
     cfg.pipelines.${pipeline}.github-actions.settings.jobs.${job}.steps;
   runs = steps: lib.remove "actions/checkout@v7" (map (s: s.run or s.uses or null) steps);
   hasInfix = infix: lib.any (s: s != null && lib.hasInfix infix s);
+
+  # Names of the shell functions defined in a step's `run` text.
+  definedFunctions =
+    run:
+    lib.pipe run [
+      (lib.splitString "\n")
+      (map (builtins.match "([a-z_]+)\\(\\) \\{.*"))
+      (lib.filter (match: match != null))
+      (map lib.head)
+    ];
 in
 {
   test-profiles-github-enter-step-order = {
@@ -242,8 +252,13 @@ in
         uses = lib.filter (lib.hasPrefix "./") (runs (ghSteps cfg "p" "warm-profile-cache"));
         cache = lib.hasInfix "profile_cache '\${{ inputs.profile }}'" (actionRun "profile-cache");
         upload = lib.hasInfix "profile_flake_input_paths" (actionRun "profile-upload-flake-inputs");
+        # Each action defines only the functions it calls.
+        functions = {
+          cache = definedFunctions (actionRun "profile-cache");
+          upload = definedFunctions (actionRun "profile-upload-flake-inputs");
+        };
         # Comments (except shellcheck directives) and blank lines are stripped.
-        comments = lib.filter (line: builtins.match "[[:space:]]*(#.*)?" line != null) (
+        comments = lib.filter (line: builtins.match "[[:space:]]*#.*" line != null) (
           lib.splitString "\n" (actionRun "profile-cache")
         );
       };
@@ -254,10 +269,17 @@ in
       ];
       cache = true;
       upload = true;
-      comments = [
-        "# shellcheck shell=bash"
-        "\t# shellcheck disable=SC2016 # \${...} is Nix interpolation"
-      ];
+      comments = [ "\t# shellcheck disable=SC2016 # \${...} is Nix interpolation" ];
+      functions = {
+        cache = [
+          "profile_path"
+          "profile_cache"
+          "profile_is_cached"
+        ];
+        upload = [
+          "profile_flake_input_paths"
+        ];
+      };
     };
   };
 
