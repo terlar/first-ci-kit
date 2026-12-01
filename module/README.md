@@ -6110,7 +6110,7 @@ being dispatched as a child of another pipeline.
 
 ## \<pipeline>\.pipelines\.\<name>\.github-actions\.dispatch\.callerIf
 
-If condition on the caller job in ci\.yaml\.
+If condition on the caller job in ci\.yml\.
 
 
 

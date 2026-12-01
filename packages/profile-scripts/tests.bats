@@ -5,14 +5,26 @@ setup() {
 	cd "$BATS_TEST_TMPDIR"
 	export calls="$BATS_TEST_TMPDIR/calls"
 	: >"$calls"
-	export PROFILE_REGISTRY=registry.json
+	export PROFILE_REGISTRY=registry.json PROFILE_SYSTEM=x86_64-linux
+	export TMPDIR="$BATS_TEST_TMPDIR/tmp"
+	mkdir "$TMPDIR"
 	unset GITHUB_PATH
 
 	nix() {
+		[[ $1 == --extra-experimental-features ]] && shift 2
 		echo "nix $*" >>"$calls"
 		case "$1" in
-		eval) echo -n "${MOCK_REGISTRY_PATH:-}" ;;
+		eval)
+			if [[ $* == *currentSystem* ]]; then
+				echo -n "${MOCK_SYSTEM:-x86_64-linux}"
+			elif [[ $* == *ARCHIVE* ]]; then
+				[[ -z ${MOCK_EVAL_FAIL:-} ]] && echo /nix/store/input
+			else
+				echo -n "${MOCK_REGISTRY_PATH:-}"
+			fi
+			;;
 		build) echo /nix/store/built-profile ;;
+		flake) [[ -z ${MOCK_ARCHIVE_FAIL:-} ]] && echo '{}' ;;
 		esac
 	}
 	nix-store() {
@@ -37,7 +49,14 @@ setup() {
 	echo '{}' >registry.json
 	MOCK_REGISTRY_PATH=/nix/store/abc-profile-tools run profile_path tools
 	[ "$output" = /nix/store/abc-profile-tools ]
-	grep -q '"profile-tools" or' "$calls"
+	grep -q 'getEnv "PROFILE"' "$calls"
+}
+
+@test "profile_path is empty when the registry is for another system" {
+	echo '{}' >registry.json
+	MOCK_SYSTEM=aarch64-darwin MOCK_REGISTRY_PATH=/nix/store/abc-profile-tools run profile_path tools
+	[ "$status" -eq 0 ]
+	[ -z "$output" ]
 }
 
 @test "profile_enter uses the cached registry path on GitHub Actions" {
@@ -83,4 +102,23 @@ setup() {
 	export MOCK_REGISTRY_PATH=/nix/store/abc-profile-tools
 	profile_cache tools >/dev/null
 	grep -q "nix build --no-link .#profile-tools" "$calls"
+}
+
+@test "profile_flake_input_paths prints input paths and removes the archive" {
+	run profile_flake_input_paths
+	[ "$status" -eq 0 ]
+	[ "$output" = /nix/store/input ]
+	[ -z "$(ls "$TMPDIR")" ]
+}
+
+@test "profile_flake_input_paths fails when the archive fails" {
+	MOCK_ARCHIVE_FAIL=1 run profile_flake_input_paths
+	[ "$status" -ne 0 ]
+	[ -z "$(ls "$TMPDIR")" ]
+}
+
+@test "profile_flake_input_paths fails when the eval fails" {
+	MOCK_EVAL_FAIL=1 run profile_flake_input_paths
+	[ "$status" -ne 0 ]
+	[ -z "$(ls "$TMPDIR")" ]
 }

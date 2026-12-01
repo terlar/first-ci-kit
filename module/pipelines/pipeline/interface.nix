@@ -82,7 +82,7 @@ in
       callerIf = lib.mkOption {
         type = types.nullOr types.str;
         default = null;
-        description = "If condition on the caller job in ci.yaml.";
+        description = "If condition on the caller job in ci.yml.";
       };
     };
   };
