@@ -6,10 +6,12 @@
 
 let
   # Evaluated in isolation so the fixture pipeline is not generated into this repo.
-  perSystem =
+  evalPerSystem =
+    extraModule:
     (inputs.flake-parts.lib.evalFlakeModule { inputs.self = { }; } {
       systems = [ pkgs.stdenv.hostPlatform.system ];
       imports = [
+        extraModule
         inputs.dev-flake.inputs.git-hooks.flakeModule
         ../../flake-module.nix
         ../../extra/git-hooks
@@ -28,6 +30,14 @@ let
         };
       };
     }).config.allSystems.${pkgs.stdenv.hostPlatform.system};
+  perSystem = evalPerSystem { };
+  duplicateIds = evalPerSystem {
+    perSystem.pre-commit.settings.hooks = lib.genAttrs [ "a" "b" ] (_: {
+      enable = true;
+      id = "same";
+      entry = "true";
+    });
+  };
   inherit (perSystem.pre-commit.settings) hooks;
   gh = hooks.first-ci-kit-gen-github-actions;
   gl = hooks.first-ci-kit-gen-gitlab-ci;
@@ -53,6 +63,8 @@ let
     "profile-registry: hook name" = hooks.first-ci-kit-profile-registry.name == "profile-registry";
     "lazy hooks: closures package" = perSystem.legacyPackages ? pre-commit-hook-closures;
     "lazy hooks: config package" = perSystem.legacyPackages ? pre-commit-config-lazy;
+    "lazy hooks: duplicate ids throw" =
+      !(builtins.tryEval duplicateIds.legacyPackages.pre-commit-hook-closures.drvPath).success;
   };
 in
 pkgs.runCommand "test-git-hooks" { } (

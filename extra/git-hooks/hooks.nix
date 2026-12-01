@@ -154,6 +154,7 @@ let
             runtimeInputs = [ pkgs.yq-go ];
             text = ''
               out=${lib.escapeShellArg profileRegistry.file}
+              mkdir -p "$(dirname "$out")"
               tmp="$(mktemp "$out.XXXXXX")"
               trap 'rm -f "$tmp"' EXIT
               nix eval --extra-experimental-features 'nix-command flakes' --json \
