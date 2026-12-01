@@ -144,6 +144,45 @@ module
 
 
 
+## first-ci-kit\.pipelineModule
+
+
+
+Module that makes up every top-level pipeline: the per-pipeline
+options, ` pipelineDefaults `, the ` stepBlocks `, and the ` allPipelines `
+and ` profiles ` module arguments\. Import it to evaluate a pipeline
+module on its own, e\.g\. in tests, with the same context it gets
+under ` pipelines `\.
+
+The option is read-only: extend it by importing it next to your own
+modules, not by setting it\. Outside ` pipelines ` the ` name ` module
+argument defaults to ` "<name>" `; set ` _module.args.name ` when anything
+depends on it, such as ` gitlab-ci.templatePath `\.
+
+
+
+*Type:*
+module *(read only)*
+
+
+
+*Example:*
+
+```nix
+(lib.evalModules {
+  modules = [
+    config.first-ci-kit.pipelineModule
+    ./my-pipeline.nix
+  ];
+}).config
+
+```
+
+*Declared by:*
+ - [top-level/interface\.nix](top-level/interface.nix)
+
+
+
 ## first-ci-kit\.pipelines
 
 
