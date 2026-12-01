@@ -26,7 +26,8 @@ in
         topConfig.pipelineDefaults
       ];
       _module.args = {
-        # Outside `pipelines` there is no attribute name; submodules set it at mkOptionDefault.
+        # Outside `pipelines` there is no attribute name. 1600 is weaker than the
+        # mkOptionDefault (1500) submodules set it at, so the real name wins.
         name = lib.mkOverride 1600 "<name>";
         # Make all top-level pipelines accessible to the job renderer so that
         # pipelineCall can resolve templatePath for sibling (non-child) pipelines.

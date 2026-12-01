@@ -154,6 +154,11 @@ and ` profiles ` module arguments\. Import it to evaluate a pipeline
 module on its own, e\.g\. in tests, with the same context it gets
 under ` pipelines `\.
 
+The option is read-only: extend it by importing it next to your own
+modules, not by setting it\. Outside ` pipelines ` the ` name ` module
+argument defaults to ` "<name>" `; set ` _module.args.name ` when anything
+depends on it, such as ` gitlab-ci.templatePath `\.
+
 
 
 *Type:*

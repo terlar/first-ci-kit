@@ -50,6 +50,11 @@ in
     };
   };
 
+  test-pipeline-module-name-fallback = {
+    expr = standalone.gitlab-ci.templatePath;
+    expected = "${standalone.gitlab-ci.templatesPath}/<name>/template.yml";
+  };
+
   # Under `pipelines` the attribute name still wins over the standalone fallback.
   test-pipeline-module-name = {
     expr = top.pipelines.sibling.gitlab-ci.templatePath;
