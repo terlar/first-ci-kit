@@ -50,7 +50,6 @@ in
             c:
             lib.nameValuePair (cp.name c) (_: {
               imports = [
-                topConfig.pipelineDefaults
                 cp.module
               ];
               _module.args.component = c;
