@@ -42,10 +42,12 @@
         hook:
         hook
         // {
-          # Context discarded so the config does not pull every hook closure.
-          entry = "${lib.getExe lazyHook} ${hook.id} ${
-            builtins.unsafeDiscardStringContext hookPackages."pre-commit-hook-${hook.id}".outPath
-          }";
+          entry = lib.escapeShellArgs [
+            (lib.getExe lazyHook)
+            hook.id
+            # Context discarded so the config does not pull every hook closure.
+            (builtins.unsafeDiscardStringContext hookPackages."pre-commit-hook-${hook.id}".outPath)
+          ];
         };
     in
     {
