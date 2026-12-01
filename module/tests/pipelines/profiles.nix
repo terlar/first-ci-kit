@@ -218,6 +218,49 @@ in
     };
   };
 
+  test-profiles-warmup-native-actions = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            profileCache = {
+              url = "https://example.cachix.org";
+              warmup = {
+                enable = true;
+                pipeline = "p";
+                uploadFlakeInputs = true;
+              };
+            };
+            pipelines.p.github-actions.stepBlocks.mode = "native";
+          }
+        ];
+        inherit (cfg.pipelines.p.github-actions) actions;
+        actionRun = name: (lib.head actions.${name}.runs.steps).run;
+      in
+      {
+        uses = lib.filter (lib.hasPrefix "./") (runs (ghSteps cfg "p" "warm-profile-cache"));
+        cache = lib.hasInfix "profile_cache '\${{ inputs.profile }}'" (actionRun "profile-cache");
+        upload = lib.hasInfix "profile_flake_input_paths" (actionRun "profile-upload-flake-inputs");
+        # Comments (except shellcheck directives) and blank lines are stripped.
+        comments = lib.filter (line: builtins.match "[[:space:]]*(#.*)?" line != null) (
+          lib.splitString "\n" (actionRun "profile-cache")
+        );
+      };
+    expected = {
+      uses = [
+        "./.github/actions/profile-cache"
+        "./.github/actions/profile-upload-flake-inputs"
+      ];
+      cache = true;
+      upload = true;
+      comments = [
+        "# shellcheck shell=bash"
+        "\t# shellcheck disable=SC2016 # \${...} is Nix interpolation"
+      ];
+    };
+  };
+
   test-profiles-warmup-upload-needs-command = {
     expr =
       let
