@@ -260,6 +260,7 @@ in
       in
       {
         uses = lib.filter (lib.hasPrefix "./") (runs (ghSteps cfg "p" "warm-profile-cache"));
+        names = map (s: s.name or null) (ghSteps cfg "p" "warm-profile-cache");
         cache = lib.hasInfix "profile_cache '\${{ inputs.profile }}'" (actionRun "profile-cache");
         upload = lib.hasInfix "profile_flake_input_paths" (actionRun "profile-upload-flake-inputs");
         # Each action defines only the functions it calls.
@@ -276,6 +277,11 @@ in
       uses = [
         "./.github/actions/profile-cache"
         "./.github/actions/profile-upload-flake-inputs"
+      ];
+      names = [
+        null
+        "Cache profile tools"
+        "Upload flake inputs"
       ];
       cache = true;
       upload = true;
