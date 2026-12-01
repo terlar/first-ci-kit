@@ -337,6 +337,80 @@ in
     };
   };
 
+  # Every warmup branch watches the registry and the uploaded flake inputs' locks.
+  test-profiles-warmup-change-paths = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            profileCache.warmup = {
+              enable = true;
+              pipeline = "p";
+              uploadFlakeInputs = true;
+              uploadCommand = "upload";
+              flakeInputsDirs = [
+                "."
+                "./dev/"
+              ];
+              job.branches = {
+                main.changes.paths = [ "ci/warmup.nix" ];
+                release = { };
+              };
+            };
+            pipelines.p = { };
+          }
+        ];
+      in
+      lib.mapAttrs (_: b: b.changes.paths) cfg.pipelines.p.jobs.warm-profile-cache.branches;
+    expected = {
+      main = [
+        "ci/warmup.nix"
+        "ci/registry.json"
+        "flake.lock"
+        "dev/flake.lock"
+      ];
+      release = [
+        "ci/registry.json"
+        "flake.lock"
+        "dev/flake.lock"
+      ];
+    };
+  };
+
+  # "./" prefixes are stripped; mkForce replaces the default paths.
+  test-profiles-warmup-change-paths-normalise-force = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            profileRegistry.file = lib.mkForce "./ci/registry.json";
+            profileCache.warmup = {
+              enable = true;
+              pipeline = "p";
+              uploadFlakeInputs = true;
+              uploadCommand = "upload";
+              flakeInputsDirs = [ "./" ];
+              job.branches = {
+                main = { };
+                only.changes.paths = lib.mkForce [ "x" ];
+              };
+            };
+            pipelines.p = { };
+          }
+        ];
+      in
+      lib.mapAttrs (_: b: b.changes.paths) cfg.pipelines.p.jobs.warm-profile-cache.branches;
+    expected = {
+      main = [
+        "ci/registry.json"
+        "flake.lock"
+      ];
+      only = [ "x" ];
+    };
+  };
+
   test-profiles-warmup-upload-needs-command = {
     expr =
       let

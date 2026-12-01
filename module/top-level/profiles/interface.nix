@@ -92,14 +92,17 @@ in
           description = ''
             Job module merged into the warmup job: setup steps (e.g. a step
             block with cache write access, which run before the profile
-            steps), triggers and change paths (typically the registry file
-            and `flake.lock`).
+            steps) and triggers. Every branch it defines also watches
+            `profileRegistry.file` and, with `uploadFlakeInputs`, the
+            `flake.lock` of each `flakeInputsDirs` entry; add any other
+            paths affecting the job. A branch thus no longer runs on every
+            push; set its `changes.paths` with `lib.mkForce` to replace these
+            defaults.
           '';
           example = lib.literalExpression ''
             {
               steps = [ { block = "nix-setup"; } ];
               branches.main.triggers.onPush = true;
-              branches.main.changes.paths = [ "profile-registry.json" "flake.lock" ];
             }
           '';
         };

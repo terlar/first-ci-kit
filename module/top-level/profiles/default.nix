@@ -42,6 +42,19 @@ let
     ) "first-ci-kit: unknown profile ${name}, expected one of: ${toString profileNames}" name;
 
   warmup = cfg.profileCache.warmup;
+
+  # "." -> "flake.lock", "./dev/" -> "dev/flake.lock"
+  flakeLockPath =
+    dir:
+    let
+      d = lib.removeSuffix "/" (lib.removePrefix "./" dir);
+    in
+    if d == "." || d == "" then "flake.lock" else "${d}/flake.lock";
+
+  changePaths = [
+    (lib.removePrefix "./" cfg.profileRegistry.file)
+  ]
+  ++ lib.optionals warmup.uploadFlakeInputs (map flakeLockPath warmup.flakeInputsDirs);
 in
 {
   imports = [ ./interface.nix ];
@@ -113,7 +126,20 @@ in
       };
 
       pipelines.${warmup.pipeline}.jobs.${warmup.jobName} = {
-        imports = [ warmup.job ];
+        imports = [
+          warmup.job
+          # Every branch the job defines also watches what changes profiles
+          # (the registry) and, when uploading them, the flake inputs.
+          {
+            options.branches = lib.mkOption {
+              type = lib.types.attrsOf (
+                lib.types.submoduleWith {
+                  modules = [ { changes.paths = changePaths; } ];
+                }
+              );
+            };
+          }
+        ];
         # Between the job's own (setup) steps and its commands (mkAfter).
         steps = lib.mkOrder 1400 (
           map (name: {
