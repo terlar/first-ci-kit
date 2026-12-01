@@ -47,28 +47,23 @@ in
       url = lib.mkOption {
         type = types.nullOr types.str;
         default = null;
-        description = "Binary cache URL queried by the default `isCached` check.";
+        description = "Binary cache URL queried by the default `checkCommand`.";
         example = "https://example.cachix.org";
       };
 
-      isCached = lib.mkOption {
-        type = types.lines;
+      checkCommand = lib.mkOption {
+        type = types.str;
         default =
           if cfg.profileCache.url == null then
             "false"
           else
-            ''nix path-info --store ${lib.escapeShellArg cfg.profileCache.url} "$1" >/dev/null 2>&1'';
-        defaultText = lib.literalMD "`nix path-info --store <url>`, or always false without `url`";
+            "nix path-info --store ${lib.escapeShellArg cfg.profileCache.url}";
+        defaultText = lib.literalMD "`nix path-info --store <url>`, or `false` without `url`";
         description = ''
-          Body of a bash function deciding whether store path `$1` is in the
-          cache, used to skip warming cached profiles.
+          Command given a store path as argument, succeeding when the path is
+          in the cache. Used to skip warming cached profiles; output is discarded.
         '';
-        example = lib.literalExpression ''
-          '''
-            nix store verify --no-contents --recursive --store "$NIX_CACHE_URL" \
-              --trusted-public-keys "$NIX_CACHE_PUBLIC_KEY" "$1" >/dev/null 2>&1
-          '''
-        '';
+        example = ''nix store verify --no-contents --recursive --store "$NIX_CACHE_URL" --trusted-public-keys "$NIX_CACHE_PUBLIC_KEY"'';
       };
 
       warmup = {

@@ -169,33 +169,29 @@ lazy attribute set of (submodule)
 
 
 
-## first-ci-kit\.profileCache\.isCached
+## first-ci-kit\.profileCache\.checkCommand
 
 
 
-Body of a bash function deciding whether store path ` $1 ` is in the
-cache, used to skip warming cached profiles\.
+Command given a store path as argument, succeeding when the path is
+in the cache\. Used to skip warming cached profiles; output is discarded\.
 
 
 
 *Type:*
-strings concatenated with “\\n”
+string
 
 
 
 *Default:*
-` nix path-info --store <url> `, or always false without ` url `
+` nix path-info --store <url> `, or ` false ` without ` url `
 
 
 
 *Example:*
 
 ```nix
-''
-  nix store verify --no-contents --recursive --store "$NIX_CACHE_URL" \
-    --trusted-public-keys "$NIX_CACHE_PUBLIC_KEY" "$1" >/dev/null 2>&1
-''
-
+"nix store verify --no-contents --recursive --store \"$NIX_CACHE_URL\" --trusted-public-keys \"$NIX_CACHE_PUBLIC_KEY\""
 ```
 
 *Declared by:*
@@ -207,7 +203,7 @@ strings concatenated with “\\n”
 
 
 
-Binary cache URL queried by the default ` isCached ` check\.
+Binary cache URL queried by the default ` checkCommand `\.
 
 
 

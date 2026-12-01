@@ -12,9 +12,7 @@ let
       "PROFILE_REGISTRY=${lib.escapeShellArg cfg.profileRegistry.file}"
       "PROFILE_SYSTEM=${lib.escapeShellArg cfg.profileRegistry.system}"
       (builtins.readFile ../../../packages/profile-scripts/main.bash)
-      "profile_is_cached() {"
-      cfg.profileCache.isCached
-      "}"
+      ''profile_is_cached() { ${cfg.profileCache.checkCommand} "$1" >/dev/null 2>&1; }''
       call
     ];
 

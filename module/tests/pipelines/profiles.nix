@@ -143,14 +143,14 @@ in
         first = lib.elemAt r 0;
         more = hasInfix "profile_cache more" [ (lib.elemAt r 1) ];
         tools = hasInfix "profile_cache tools" [ (lib.elemAt r 2) ];
-        isCached = hasInfix "nix path-info --store https://example.cachix.org" [ (lib.elemAt r 1) ];
+        checkCommand = hasInfix "nix path-info --store https://example.cachix.org" [ (lib.elemAt r 1) ];
         upload = hasInfix "xargs -r nix copy --to https://example.cachix.org" [ (lib.elemAt r 3) ];
       };
     expected = {
       first = "setup";
       more = true;
       tools = true;
-      isCached = true;
+      checkCommand = true;
       upload = true;
     };
   };
