@@ -128,6 +128,9 @@ let
       };
 
       config.hooks = {
+        # Validate generated workflows; opt out with `actionlint.enable = false`.
+        actionlint.enable = lib.mkDefault config.hooks.first-ci-kit-gen-github-actions.enable;
+
         first-ci-kit-gen-github-actions = mkHook {
           name = "generate-github-actions";
           description = "generate GitHub Actions workflow";

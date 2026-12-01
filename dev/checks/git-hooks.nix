@@ -39,6 +39,10 @@ let
     });
   };
   inherit (perSystem.pre-commit.settings) hooks;
+  ghEnabled =
+    (evalPerSystem {
+      perSystem.pre-commit.settings.hooks.first-ci-kit-gen-github-actions.enable = true;
+    }).pre-commit.settings.hooks;
   gh = hooks.first-ci-kit-gen-github-actions;
   gl = hooks.first-ci-kit-gen-gitlab-ci;
 
@@ -61,6 +65,8 @@ let
       gh.settings.actions.greet == ".github/actions/greet/action.yml";
 
     "profile-registry: hook name" = hooks.first-ci-kit-profile-registry.name == "profile-registry";
+    "actionlint: disabled without github-actions hook" = !hooks.actionlint.enable;
+    "actionlint: enabled with github-actions hook" = ghEnabled.actionlint.enable;
     "lazy hooks: closures package" = perSystem.legacyPackages ? pre-commit-hook-closures;
     "lazy hooks: config package" = perSystem.legacyPackages ? pre-commit-config-lazy;
     "lazy hooks: duplicate ids throw" =
