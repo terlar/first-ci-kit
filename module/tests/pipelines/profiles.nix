@@ -172,6 +172,10 @@ in
                 enable = true;
                 pipeline = "p";
                 uploadFlakeInputs = true;
+                flakeInputsDirs = [
+                  "."
+                  "./dev"
+                ];
                 job.steps = [ { run = "setup"; } ];
               };
             };
@@ -186,6 +190,7 @@ in
         tools = hasInfix "profile_cache tools" [ (lib.elemAt r 2) ];
         checkCommand = hasInfix "nix path-info --store https://example.cachix.org" [ (lib.elemAt r 1) ];
         upload = hasInfix "xargs -r nix copy --to https://example.cachix.org" [ (lib.elemAt r 3) ];
+        dirs = hasInfix "for dir in . ./dev; do" [ (lib.elemAt r 3) ];
       };
     expected = {
       first = "setup";
@@ -193,6 +198,7 @@ in
       tools = true;
       checkCommand = true;
       upload = true;
+      dirs = true;
     };
   };
 

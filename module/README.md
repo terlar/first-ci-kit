@@ -263,6 +263,43 @@ true
 
 
 
+## first-ci-kit\.profileCache\.warmup\.flakeInputsDirs
+
+
+
+Flake directories whose inputs ` uploadFlakeInputs ` uploads\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[
+  "."
+]
+```
+
+
+
+*Example:*
+
+```nix
+[
+  "."
+  "./dev"
+]
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
 ## first-ci-kit\.profileCache\.warmup\.job
 
 

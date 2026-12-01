@@ -100,6 +100,15 @@ in
           so build-hook uploaders never push them, yet the evaluation
           fallback needs them
         '';
+        flakeInputsDirs = lib.mkOption {
+          type = types.listOf types.str;
+          default = [ "." ];
+          description = "Flake directories whose inputs `uploadFlakeInputs` uploads.";
+          example = [
+            "."
+            "./dev"
+          ];
+        };
         uploadCommand = lib.mkOption {
           type = types.str;
           default = if cfg.profileCache.url == null then "" else "nix copy --to ${cfg.profileCache.url}";

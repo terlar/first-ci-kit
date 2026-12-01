@@ -102,8 +102,10 @@ in
                 (mkRun {
                   functions = [ "profile_flake_input_paths" ];
                   call = ''
-                    paths=$(profile_flake_input_paths) || exit 1
-                    xargs -r ${warmup.uploadCommand} <<<"$paths"
+                    for dir in ${lib.escapeShellArgs warmup.flakeInputsDirs}; do
+                      paths=$(profile_flake_input_paths "$dir") || exit 1
+                      xargs -r ${warmup.uploadCommand} <<<"$paths"
+                    done
                   '';
                 });
           }

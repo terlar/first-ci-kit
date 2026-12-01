@@ -107,6 +107,13 @@ setup() {
 	run profile_flake_input_paths
 	[ "$status" -eq 0 ]
 	[ "$output" = /nix/store/input ]
+	grep -q "nix flake archive --json \.$" "$calls"
+}
+
+@test "profile_flake_input_paths archives the given flake" {
+	run profile_flake_input_paths ./dev
+	[ "$status" -eq 0 ]
+	grep -q "nix flake archive --json ./dev$" "$calls"
 }
 
 @test "profile_flake_input_paths fails when the archive fails" {
