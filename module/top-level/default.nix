@@ -13,30 +13,33 @@ in
   options.pipelines = lib.mkOption {
     type = lib.types.lazyAttrsOf (
       lib.types.submoduleWith {
-        modules = [
-          (
-            { name, config, ... }:
-            {
-              imports = [
-                ../.
-                topConfig.pipelineDefaults
-              ];
-              # Make all top-level pipelines accessible to the job renderer so that
-              # pipelineCall can resolve templatePath for sibling (non-child) pipelines.
-              _module.args.allPipelines = topConfig.pipelines;
-              # Profiles are top-level; pipeline modules need them for e.g. jobSets per profile.
-              _module.args.profiles = topConfig.profiles;
-              # Default templatePath follows the convention
-              # "<templatesPath>/<name>/template.yml" so that pipelines used as
-              # GitLab CI components require no explicit path configuration.
-              gitlab-ci.templatePath = lib.mkDefault "${config.gitlab-ci.templatesPath}/${name}/template.yml";
-              stepBlocks = lib.mapAttrs (_: lib.mkDefault) topConfig.stepBlocks;
-            }
-          )
-        ];
+        modules = [ topConfig.pipelineModule ];
       }
     );
   };
+
+  config.pipelineModule =
+    { name, config, ... }:
+    {
+      imports = [
+        ../.
+        topConfig.pipelineDefaults
+      ];
+      _module.args = {
+        # Outside `pipelines` there is no attribute name; submodules set it at mkOptionDefault.
+        name = lib.mkOverride 1600 "<name>";
+        # Make all top-level pipelines accessible to the job renderer so that
+        # pipelineCall can resolve templatePath for sibling (non-child) pipelines.
+        allPipelines = topConfig.pipelines;
+        # Profiles are top-level; pipeline modules need them for e.g. jobSets per profile.
+        inherit (topConfig) profiles;
+      };
+      # Default templatePath follows the convention
+      # "<templatesPath>/<name>/template.yml" so that pipelines used as
+      # GitLab CI components require no explicit path configuration.
+      gitlab-ci.templatePath = lib.mkDefault "${config.gitlab-ci.templatesPath}/${name}/template.yml";
+      stepBlocks = lib.mapAttrs (_: lib.mkDefault) topConfig.stepBlocks;
+    };
 
   config.pipelines = lib.mkMerge (
     lib.mapAttrsToList (

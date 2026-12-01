@@ -36,6 +36,25 @@ in
         }
       '';
     };
+    pipelineModule = lib.mkOption {
+      type = types.deferredModule;
+      readOnly = true;
+      description = ''
+        Module that makes up every top-level pipeline: the per-pipeline
+        options, `pipelineDefaults`, the `stepBlocks`, and the `allPipelines`
+        and `profiles` module arguments. Import it to evaluate a pipeline
+        module on its own, e.g. in tests, with the same context it gets
+        under `pipelines`.
+      '';
+      example = lib.literalExpression ''
+        (lib.evalModules {
+          modules = [
+            config.first-ci-kit.pipelineModule
+            ./my-pipeline.nix
+          ];
+        }).config
+      '';
+    };
     pipelines = lib.mkOption {
       # Element modules are added in ./default.nix; declaring the type without
       # them here lets the docs evaluate this interface without the whole
