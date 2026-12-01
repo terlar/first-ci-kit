@@ -289,6 +289,17 @@ in
       '';
     };
 
+    profile = lib.mkOption {
+      type = types.nullOr types.str;
+      default = null;
+      description = ''
+        CI profile (top-level `profiles`) whose tools are put on `PATH`
+        after the job's own steps and before `commands`, via the
+        `profile-enter` step block.
+      '';
+      example = "renovate";
+    };
+
     env = lib.mkOption {
       type = types.attrsOf types.str;
       default = { };

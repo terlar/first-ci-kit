@@ -6,13 +6,15 @@
 
 let
   # Evaluated in isolation so the fixture pipeline is not generated into this repo.
-  hooks =
+  evalPerSystem =
+    extraModule:
     (inputs.flake-parts.lib.evalFlakeModule { inputs.self = { }; } {
       systems = [ pkgs.stdenv.hostPlatform.system ];
       imports = [
+        extraModule
         inputs.dev-flake.inputs.git-hooks.flakeModule
         ../../flake-module.nix
-        ../../extra/git-hooks.nix
+        ../../extra/git-hooks
       ];
       perSystem._module.args.pkgs = pkgs;
       first-ci-kit.pipelines = {
@@ -27,7 +29,20 @@ let
           };
         };
       };
-    }).config.allSystems.${pkgs.stdenv.hostPlatform.system}.pre-commit.settings.hooks;
+    }).config.allSystems.${pkgs.stdenv.hostPlatform.system};
+  perSystem = evalPerSystem { };
+  duplicateIds = evalPerSystem {
+    perSystem.pre-commit.settings.hooks = lib.genAttrs [ "a" "b" ] (_: {
+      enable = true;
+      id = "same";
+      entry = "true";
+    });
+  };
+  inherit (perSystem.pre-commit.settings) hooks;
+  ghEnabled =
+    (evalPerSystem {
+      perSystem.pre-commit.settings.hooks.first-ci-kit-gen-github-actions.enable = true;
+    }).pre-commit.settings.hooks;
   gh = hooks.first-ci-kit-gen-github-actions;
   gl = hooks.first-ci-kit-gen-gitlab-ci;
 
@@ -48,6 +63,14 @@ let
 
     "github-actions: actions auto-configured" =
       gh.settings.actions.greet == ".github/actions/greet/action.yml";
+
+    "profile-registry: hook name" = hooks.first-ci-kit-profile-registry.name == "profile-registry";
+    "actionlint: disabled without github-actions hook" = !hooks.actionlint.enable;
+    "actionlint: enabled with github-actions hook" = ghEnabled.actionlint.enable;
+    "lazy hooks: closures package" = perSystem.legacyPackages ? pre-commit-hook-closures;
+    "lazy hooks: config package" = perSystem.legacyPackages ? pre-commit-config-lazy;
+    "lazy hooks: duplicate ids throw" =
+      !(builtins.tryEval duplicateIds.legacyPackages.pre-commit-hook-closures.drvPath).success;
   };
 in
 pkgs.runCommand "test-git-hooks" { } (

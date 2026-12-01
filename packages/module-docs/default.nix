@@ -72,7 +72,10 @@ let
   topLevelDoc = nixosOptionsDoc {
     inherit
       (lib.evalModules {
-        modules = [ (moduleRoot + "/top-level/interface.nix") ];
+        modules = [
+          (moduleRoot + "/top-level/interface.nix")
+          (moduleRoot + "/top-level/profiles/interface.nix")
+        ];
       })
       options
       ;
