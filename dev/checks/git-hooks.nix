@@ -12,7 +12,7 @@ let
       imports = [
         inputs.dev-flake.inputs.git-hooks.flakeModule
         ../../flake-module.nix
-        ../../extra/git-hooks.nix
+        ../../extra/git-hooks
       ];
       perSystem._module.args.pkgs = pkgs;
       first-ci-kit.pipelines = {

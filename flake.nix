@@ -8,7 +8,7 @@
     let
       flakeModules = {
         default = ./flake-module.nix;
-        git-hooks = ./extra/git-hooks.nix;
+        git-hooks = ./extra/git-hooks;
         process-compose = ./extra/process-compose.nix;
       };
     in
