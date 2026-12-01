@@ -189,7 +189,9 @@ in
         more = hasInfix "profile_cache more" [ (lib.elemAt r 1) ];
         tools = hasInfix "profile_cache tools" [ (lib.elemAt r 2) ];
         checkCommand = hasInfix "nix path-info --store https://example.cachix.org" [ (lib.elemAt r 1) ];
-        upload = hasInfix "xargs -r nix copy --to https://example.cachix.org" [ (lib.elemAt r 3) ];
+        upload = hasInfix "profile_flake_inputs_upload \"$dir\" nix copy --to https://example.cachix.org" [
+          (lib.elemAt r 3)
+        ];
         dirs = hasInfix "for dir in . ./dev; do" [ (lib.elemAt r 3) ];
       };
     expected = {
@@ -224,7 +226,7 @@ in
       in
       {
         cache = hasInfix "profile_cache tools" script;
-        upload = hasInfix "xargs -r nix copy --to https://example.cachix.org" script;
+        upload = hasInfix "profile_flake_inputs_upload \"$dir\" nix copy --to https://example.cachix.org" script;
         last = lib.last script;
       };
     expected = {
@@ -284,6 +286,8 @@ in
         ];
         upload = [
           "profile_flake_input_paths"
+          "profile_flake_inputs_upload"
+          "profile_is_cached"
         ];
       };
     };

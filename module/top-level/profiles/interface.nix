@@ -60,8 +60,9 @@ in
             "nix path-info --store ${lib.escapeShellArg cfg.profileCache.url}";
         defaultText = lib.literalMD "`nix path-info --store <url>`, or `false` without `url`";
         description = ''
-          Command given a store path as argument, succeeding when the path is
-          in the cache. Used to skip warming cached profiles; output is discarded.
+          Command given one or more store paths as arguments, succeeding when
+          all are in the cache. Used to skip warming cached profiles and
+          uploading cached flake inputs; output is discarded.
         '';
         example = ''nix store verify --no-contents --recursive --store "$NIX_CACHE_URL" --trusted-public-keys "$NIX_CACHE_PUBLIC_KEY"'';
       };

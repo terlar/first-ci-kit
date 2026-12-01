@@ -173,8 +173,9 @@ lazy attribute set of (submodule)
 
 
 
-Command given a store path as argument, succeeding when the path is
-in the cache\. Used to skip warming cached profiles; output is discarded\.
+Command given one or more store paths as arguments, succeeding when
+all are in the cache\. Used to skip warming cached profiles and
+uploading cached flake inputs; output is discarded\.
 
 
 

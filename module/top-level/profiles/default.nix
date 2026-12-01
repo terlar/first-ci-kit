@@ -95,16 +95,18 @@ in
         steps = _: [
           {
             name = "Upload flake inputs";
-            # Paths collected first so a failed archive or eval fails the step.
             run =
               lib.throwIf (warmup.uploadCommand == "")
                 "first-ci-kit: profileCache.warmup.uploadFlakeInputs needs profileCache.url or uploadCommand"
                 (mkRun {
-                  functions = [ "profile_flake_input_paths" ];
+                  functions = [
+                    "profile_flake_input_paths"
+                    "profile_flake_inputs_upload"
+                  ];
                   call = ''
+                    profile_is_cached() { ${cfg.profileCache.checkCommand} "$@" >/dev/null 2>&1; }
                     for dir in ${lib.escapeShellArgs warmup.flakeInputsDirs}; do
-                      paths=$(profile_flake_input_paths "$dir") || exit 1
-                      xargs -r ${warmup.uploadCommand} <<<"$paths"
+                      profile_flake_inputs_upload "$dir" ${warmup.uploadCommand}
                     done
                   '';
                 });
