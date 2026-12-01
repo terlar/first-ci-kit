@@ -6,8 +6,6 @@ setup() {
 	export calls="$BATS_TEST_TMPDIR/calls"
 	: >"$calls"
 	export PROFILE_REGISTRY=registry.json PROFILE_SYSTEM=x86_64-linux
-	export TMPDIR="$BATS_TEST_TMPDIR/tmp"
-	mkdir "$TMPDIR"
 	unset GITHUB_PATH
 
 	nix() {
@@ -104,21 +102,18 @@ setup() {
 	grep -q "nix build --no-link .#profile-tools" "$calls"
 }
 
-@test "profile_flake_input_paths prints input paths and removes the archive" {
+@test "profile_flake_input_paths prints input paths" {
 	run profile_flake_input_paths
 	[ "$status" -eq 0 ]
 	[ "$output" = /nix/store/input ]
-	[ -z "$(ls "$TMPDIR")" ]
 }
 
 @test "profile_flake_input_paths fails when the archive fails" {
 	MOCK_ARCHIVE_FAIL=1 run profile_flake_input_paths
 	[ "$status" -ne 0 ]
-	[ -z "$(ls "$TMPDIR")" ]
 }
 
 @test "profile_flake_input_paths fails when the eval fails" {
 	MOCK_EVAL_FAIL=1 run profile_flake_input_paths
 	[ "$status" -ne 0 ]
-	[ -z "$(ls "$TMPDIR")" ]
 }

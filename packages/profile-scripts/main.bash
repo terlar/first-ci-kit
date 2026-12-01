@@ -52,13 +52,10 @@ profile_cache() {
 # Print the store paths of all flake inputs (recursively, excluding the flake
 # itself), one per line.
 profile_flake_input_paths() {
-	local archive status=0
-	archive=$(mktemp)
-	profile_nix flake archive --json >"$archive" &&
-		ARCHIVE="$archive" profile_nix eval --raw --impure --expr '
+	local -x ARCHIVE
+	ARCHIVE=$(profile_nix flake archive --json) || return 1
+	profile_nix eval --raw --impure --expr '
     let f = i: builtins.concatMap (x: [ x.path ] ++ f (x.inputs or { })) (builtins.attrValues i);
-    in builtins.concatStringsSep "\n" (f (builtins.fromJSON (builtins.readFile (builtins.getEnv "ARCHIVE"))).inputs)
-  ' || status=$?
-	rm -f "$archive"
-	return "$status"
+    in builtins.concatStringsSep "\n" (f (builtins.fromJSON (builtins.getEnv "ARCHIVE")).inputs)
+  '
 }
