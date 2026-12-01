@@ -522,6 +522,11 @@ prebuilt store path instead of evaluating the flake\. Each becomes
 with ` profile `; the store paths are recorded in
 ` profileRegistry.file ` by the ` first-ci-kit-profile-registry ` hook\.
 
+Pipeline modules receive them as the ` profiles ` module argument, so
+they can derive configuration such as jobSets from the profile names\.
+Use only the names there: applying ` packages ` while rendering would
+require nixpkgs\.
+
 
 
 *Type:*

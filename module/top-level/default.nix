@@ -24,6 +24,8 @@ in
               # Make all top-level pipelines accessible to the job renderer so that
               # pipelineCall can resolve templatePath for sibling (non-child) pipelines.
               _module.args.allPipelines = topConfig.pipelines;
+              # Profiles are top-level; pipeline modules need them for e.g. jobSets per profile.
+              _module.args.profiles = topConfig.profiles;
               # Default templatePath follows the convention
               # "<templatesPath>/<name>/template.yml" so that pipelines used as
               # GitLab CI components require no explicit path configuration.

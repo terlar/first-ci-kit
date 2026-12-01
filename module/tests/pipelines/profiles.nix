@@ -301,6 +301,42 @@ in
     };
   };
 
+  # Pipeline modules get top-level profiles as a module arg, names only.
+  test-profiles-pipeline-module-arg = {
+    expr =
+      let
+        cfg = eval [
+          profiles
+          {
+            pipelines.p =
+              { profiles, ... }:
+              {
+                jobSets = lib.mapAttrs' (
+                  name: _:
+                  lib.nameValuePair "profile-${name}" {
+                    tags = [ "profile:${name}" ];
+                    jobDefaults.profile = name;
+                  }
+                ) profiles;
+                jobs.j = {
+                  tags = [ "profile:tools" ];
+                  commands = [ "tool" ];
+                };
+              };
+          }
+        ];
+        steps = ghSteps cfg "p" "j";
+      in
+      {
+        enters = hasInfix "profile_enter tools" (runs steps);
+        last = (lib.last steps).run;
+      };
+    expected = {
+      enters = true;
+      last = "tool";
+    };
+  };
+
   test-profiles-warmup-upload-needs-command = {
     expr =
       let
