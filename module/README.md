@@ -185,7 +185,7 @@ string
 
 
 *Default:*
-` nix path-info --store <url> `, or ` false ` without ` url `
+` nix path-info --option narinfo-cache-negative-ttl 0 --store <url> `, or ` false ` without ` url `
 
 
 

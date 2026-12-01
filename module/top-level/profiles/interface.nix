@@ -57,8 +57,10 @@ in
           if cfg.profileCache.url == null then
             "false"
           else
-            "nix path-info --store ${lib.escapeShellArg cfg.profileCache.url}";
-        defaultText = lib.literalMD "`nix path-info --store <url>`, or `false` without `url`";
+            # Bypass negative narinfo caching: ~/.cache/nix is often restored
+            # from CI caches and may claim recently pushed paths are missing.
+            "nix path-info --option narinfo-cache-negative-ttl 0 --store ${lib.escapeShellArg cfg.profileCache.url}";
+        defaultText = lib.literalMD "`nix path-info --option narinfo-cache-negative-ttl 0 --store <url>`, or `false` without `url`";
         description = ''
           Command given one or more store paths as arguments, succeeding when
           all are in the cache. Used to skip warming cached profiles and

@@ -188,7 +188,9 @@ in
         first = lib.elemAt r 0;
         more = hasInfix "profile_cache more" [ (lib.elemAt r 1) ];
         tools = hasInfix "profile_cache tools" [ (lib.elemAt r 2) ];
-        checkCommand = hasInfix "nix path-info --store https://example.cachix.org" [ (lib.elemAt r 1) ];
+        checkCommand =
+          hasInfix "nix path-info --option narinfo-cache-negative-ttl 0 --store https://example.cachix.org"
+            [ (lib.elemAt r 1) ];
         upload = hasInfix "profile_flake_inputs_upload \"$dir\" nix copy --to https://example.cachix.org" [
           (lib.elemAt r 3)
         ];
