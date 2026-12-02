@@ -183,6 +183,8 @@ in
           }
         ];
         r = runs (ghSteps cfg "p" "warm-profile-cache");
+        uploadJob = cfg.pipelines.p.github-actions.settings.jobs.upload-flake-inputs;
+        uploadSteps = ghSteps cfg "p" "upload-flake-inputs";
       in
       {
         first = lib.elemAt r 0;
@@ -191,18 +193,23 @@ in
         checkCommand =
           hasInfix "nix path-info --option narinfo-cache-negative-ttl 0 --store https://example.cachix.org"
             [ (lib.elemAt r 1) ];
-        upload = hasInfix "profile_flake_inputs_upload \"$dir\" nix copy --to https://example.cachix.org" [
-          (lib.elemAt r 3)
-        ];
-        dirs = hasInfix "for dir in . ./dev; do" [ (lib.elemAt r 3) ];
+        uploadMatrix = uploadJob.strategy.matrix.dir;
+        uploadFailFast = uploadJob.strategy.fail-fast;
+        upload = hasInfix "profile_flake_inputs_upload \"$DIR\" nix copy --to https://example.cachix.org" (
+          map (s: s.run or null) uploadSteps
+        );
       };
     expected = {
       first = "setup";
       more = true;
       tools = true;
       checkCommand = true;
+      uploadMatrix = [
+        "."
+        "./dev"
+      ];
+      uploadFailFast = false;
       upload = true;
-      dirs = true;
     };
   };
 
@@ -225,16 +232,19 @@ in
           }
         ];
         script = cfg.pipelines.p.gitlab-ci.settings.warm-profile-cache.script;
+        uploadJob = cfg.pipelines.p.gitlab-ci.settings.upload-flake-inputs;
       in
       {
         cache = hasInfix "profile_cache tools" script;
-        upload = hasInfix "profile_flake_inputs_upload \"$dir\" nix copy --to https://example.cachix.org" script;
         last = lib.last script;
+        uploadMatrix = uploadJob.parallel.matrix;
+        upload = hasInfix "profile_flake_inputs_upload \"$DIR\" nix copy --to https://example.cachix.org" uploadJob.script;
       };
     expected = {
       cache = true;
-      upload = true;
       last = "after";
+      uploadMatrix = [ { DIR = [ "." ]; } ];
+      upload = true;
     };
   };
 
@@ -261,6 +271,7 @@ in
       {
         uses = lib.filter (lib.hasPrefix "./") (runs (ghSteps cfg "p" "warm-profile-cache"));
         names = map (s: s.name or null) (ghSteps cfg "p" "warm-profile-cache");
+        uploadUses = lib.filter (lib.hasPrefix "./") (runs (ghSteps cfg "p" "upload-flake-inputs"));
         cache = lib.hasInfix "profile_cache '\${{ inputs.profile }}'" (actionRun "profile-cache");
         upload = lib.hasInfix "profile_flake_input_paths" (actionRun "profile-upload-flake-inputs");
         # Each action defines only the functions it calls.
@@ -274,15 +285,12 @@ in
         );
       };
     expected = {
-      uses = [
-        "./.github/actions/profile-cache"
-        "./.github/actions/profile-upload-flake-inputs"
-      ];
+      uses = [ "./.github/actions/profile-cache" ];
       names = [
         null
         "Cache profile tools"
-        "Upload flake inputs"
       ];
+      uploadUses = [ "./.github/actions/profile-upload-flake-inputs" ];
       cache = true;
       upload = true;
       comments = [ "\t# shellcheck disable=SC2016 # \${...} is Nix interpolation" ];
@@ -361,20 +369,39 @@ in
             pipelines.p = { };
           }
         ];
+        paths = job: lib.mapAttrs (_: b: b.changes.paths) cfg.pipelines.p.jobs.${job}.branches;
       in
-      lib.mapAttrs (_: b: b.changes.paths) cfg.pipelines.p.jobs.warm-profile-cache.branches;
+      {
+        cache = paths "warm-profile-cache";
+        upload = paths "upload-flake-inputs";
+      };
     expected = {
-      main = [
-        "ci/warmup.nix"
-        "ci/registry.json"
-        "flake.lock"
-        "dev/flake.lock"
-      ];
-      release = [
-        "ci/registry.json"
-        "flake.lock"
-        "dev/flake.lock"
-      ];
+      cache = {
+        main = [
+          "ci/warmup.nix"
+          "ci/registry.json"
+          "flake.lock"
+          "dev/flake.lock"
+        ];
+        release = [
+          "ci/registry.json"
+          "flake.lock"
+          "dev/flake.lock"
+        ];
+      };
+      upload = {
+        main = [
+          "ci/warmup.nix"
+          "ci/registry.json"
+          "flake.lock"
+          "dev/flake.lock"
+        ];
+        release = [
+          "ci/registry.json"
+          "flake.lock"
+          "dev/flake.lock"
+        ];
+      };
     };
   };
 
@@ -426,7 +453,7 @@ in
           }
         ];
       in
-      (builtins.tryEval (builtins.deepSeq (ghSteps cfg "p" "warm-profile-cache") true)).success;
+      (builtins.tryEval (builtins.deepSeq (ghSteps cfg "p" "upload-flake-inputs") true)).success;
     expected = false;
   };
 }
