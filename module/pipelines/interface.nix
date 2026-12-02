@@ -20,6 +20,10 @@
           # Top-level defaults apply to children too. Forwarded from
           # `first-ci-kit.pipelineDefaults` by the top-level pipeline module.
           config.childPipelineDefaults
+          # Child pipeline modules get the same top-level action registry.
+          (lib.optionalAttrs (config._module.args ? actions) {
+            _module.args.actions = config._module.args.actions;
+          })
           # Children inherit the parent's stepBlocks (per entry, overridable).
           { config.stepBlocks = lib.mapAttrs (_: lib.mkDefault) config.stepBlocks; }
         ];

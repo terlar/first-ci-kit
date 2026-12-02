@@ -3,7 +3,52 @@
 Options set under `first-ci-kit` in the flake-parts module. Each
 `pipelines.<name>` entry accepts the per-pipeline options below.
 
+## first-ci-kit\.actions
+
+Named GitHub Actions references\. Define them once here and use a
+` let actions = config.first-ci-kit.actions; ` binding from step blocks
+and jobs instead of repeating pins\.
+
+Pins are repository-wide\. They are also passed to pipeline modules as
+the ` actions ` module argument, so component pipeline modules can use
+them without access to the top-level flake config\.
+
+The registry does not resolve ` uses ` values implicitly; reference an
+entry explicitly, e\.g\. ` uses = actions.install-nix `\.
+
+
+
+*Type:*
+lazy attribute set of string
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  checkout = "actions/checkout@<sha>"; # v7
+  install-nix = "cachix/install-nix-action@<sha>"; # v32
+}
+
+```
+
+*Declared by:*
+ - [top-level/interface\.nix](top-level/interface.nix)
+
+
+
 ## first-ci-kit\.componentPipelines
+
+
 
 Fan out one top-level pipeline per component found by stack discovery\.
 Each pipeline has ` stackDiscovery.includeComponents = [ component ] `\.
@@ -150,10 +195,10 @@ module
 
 
 Module that makes up every top-level pipeline: the per-pipeline
-options, ` pipelineDefaults `, the ` stepBlocks `, and the ` allPipelines `
-and ` profiles ` module arguments\. Import it to evaluate a pipeline
-module on its own, e\.g\. in tests, with the same context it gets
-under ` pipelines `\.
+options, ` pipelineDefaults `, the ` stepBlocks `, and the ` actions `,
+` allPipelines `, and ` profiles ` module arguments\. Import it to evaluate
+a pipeline module on its own, e\.g\. in tests, with the same context it
+gets under ` pipelines `\.
 
 The option is read-only: extend it by importing it next to your own
 modules, not by setting it\. Outside ` pipelines ` the ` name ` module

@@ -34,6 +34,8 @@ in
         allPipelines = topConfig.pipelines;
         # Profiles are top-level; pipeline modules need them for e.g. jobSets per profile.
         inherit (topConfig) profiles;
+        # Repository-wide action pins, available to pipeline and component modules.
+        inherit (topConfig) actions;
       };
       # Child pipelines are separate evaluations, so pass the defaults down
       # explicitly. Without this, `pipelineDefaults` only reaches top-level
