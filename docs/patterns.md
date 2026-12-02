@@ -667,7 +667,7 @@ Set `jobDefaults.github-actions.steps` with `lib.mkOrder` to position the shared
     jobDefaults.github-actions.steps = lib.mkOrder 550 [
       {
         name = "Install Nix";
-        uses = "cachix/install-nix-action@v31";
+        uses = "cachix/install-nix-action@v32.1.0";
       }
       {
         name = "Enter dev shell";
