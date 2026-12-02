@@ -160,6 +160,7 @@ in
               ${warmup.uploadJobName} = {
                 imports = [ warmupJob ];
                 github-actions = {
+                  name = lib.mkForce "Upload flake inputs";
                   strategy = {
                     fail-fast = false;
                     matrix.dir = warmup.flakeInputsDirs;
