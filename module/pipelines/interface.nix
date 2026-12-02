@@ -17,6 +17,9 @@
           # nesting (pipelines.x.pipelines.y) is not supported.
           ../core
           ./pipeline/interface.nix
+          # Top-level defaults apply to children too. Forwarded from
+          # `first-ci-kit.pipelineDefaults` by the top-level pipeline module.
+          config.childPipelineDefaults
           # Children inherit the parent's stepBlocks (per entry, overridable).
           { config.stepBlocks = lib.mapAttrs (_: lib.mkDefault) config.stepBlocks; }
         ];

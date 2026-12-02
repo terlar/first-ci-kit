@@ -19,8 +19,9 @@ in
       type = types.deferredModule;
       default = { };
       description = ''
-        Module merged into every top-level pipeline. Use for shared settings
-        such as `github-actions.defaultRunsOn` or `github-actions.checkoutAction`.
+        Module merged into every top-level pipeline and its child pipelines.
+        Use for shared settings such as `github-actions.defaultRunsOn` or
+        `github-actions.checkoutAction`.
 
         Values are merged as normal module definitions. If a pipeline sets the
         same option at normal priority, use `lib.mkForce` in the pipeline or
