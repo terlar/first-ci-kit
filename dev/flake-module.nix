@@ -9,6 +9,7 @@
     inputs.dev-flake.flakeModule
     inputs.process-compose.flakeModule
     ../extra/process-compose.nix
+    ./ci.nix
   ];
 
   systems = [
@@ -18,56 +19,6 @@
   ];
 
   dev.name = "terlar/first-ci-kit";
-
-  # Dogfood
-  first-ci-kit.pipelines = {
-    default = {
-      github-actions = {
-        defaultRunsOn = "ubuntu-latest";
-        settings = {
-          name = "CI";
-          on.push = {
-            branches = [ "main" ];
-          };
-          on.pull_request = {
-            branches = [ "main" ];
-          };
-        };
-      };
-
-      process-compose.cli.environment.PC_DISABLE_TUI = true;
-
-      jobs = {
-        check = {
-          github-actions = {
-            steps = [
-              {
-                uses = "cachix/install-nix-action@v32";
-                "with" = {
-                  extra_nix_config = ''
-                    max-jobs = auto
-                  '';
-                };
-              }
-              {
-                uses = "cachix/cachix-action@v17";
-                "with" = {
-                  useDaemon = true;
-                  name = "terlar";
-                  authToken = "\${{ secrets.CACHIX_AUTH_TOKEN }}";
-                };
-              }
-            ];
-          };
-
-          commands = [
-            "nix eval .#tests.first-ci-kit"
-            "nix flake check"
-          ];
-        };
-      };
-    };
-  };
 
   flake.tests.first-ci-kit = import ../module/tests {
     inherit lib;
@@ -111,7 +62,7 @@
 
         first-ci-kit-gen-github-actions = {
           enable = true;
-          files = "^dev/flake-module.nix$";
+          files = "^dev/(flake-module|ci)\\.nix$";
         };
       };
 

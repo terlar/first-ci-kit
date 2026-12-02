@@ -3,13 +3,37 @@
   "customManagers": [
     {
       "customType": "regex",
-      "managerFilePatterns": ["/\\.nix$/", "module/README.md"],
+      "managerFilePatterns": ["/^module\\/.*\\.nix$/", "/^module\\/README\\.md$/", "/^docs\\/.*\\.md$/"],
       "matchStrings": [
-        "\"(?<depName>[\\w-]+/[\\w-]+)@(?<currentValue>[\\w.]+)\""
+        "\"(?<depName>[\\w-]+/[\\w-]+)@(?<currentValue>v[\\d.]+)\""
       ],
       "datasourceTemplate": "github-tags",
       "depTypeTemplate": "action",
-      "versioningTemplate": "regex:^v(?<major>\\d+)$"
+      "versioningTemplate": "regex:^v(?<major>\\d+)(?:\\.(?<minor>\\d+))?(?:\\.(?<patch>\\d+))?$"
+    },
+    {
+      "description": "Pin GitHub Actions in the dogfood pipeline",
+      "customType": "regex",
+      "managerFilePatterns": ["/^dev\\/ci\\.nix$/"],
+      "matchStrings": [
+        "\"(?<depName>[\\w-]+/[\\w-]+)@(?<currentValue>v[\\d.]+)\""
+      ],
+      "datasourceTemplate": "github-tags",
+      "depTypeTemplate": "action",
+      "versioningTemplate": "regex:^v(?<major>\\d+)(?:\\.(?<minor>\\d+))?(?:\\.(?<patch>\\d+))?$",
+      "autoReplaceStringTemplate": "\"{{{depName}}}@{{#if newDigest}}{{{newDigest}}}\"; # {{{newValue}}}{{/if}}{{#unless newDigest}}{{{newValue}}}\"{{/unless}}"
+    },
+    {
+      "description": "Update SHA-pinned GitHub Actions in Nix files",
+      "customType": "regex",
+      "managerFilePatterns": ["/\\.nix$/"],
+      "matchStrings": [
+        "\"(?<depName>[\\w-]+/[\\w-]+)@(?<currentDigest>[0-9a-f]{40})\";\\s*#\\s*(?<currentValue>v[\\d.]+)"
+      ],
+      "datasourceTemplate": "github-tags",
+      "depTypeTemplate": "action",
+      "versioningTemplate": "regex:^v(?<major>\\d+)(?:\\.(?<minor>\\d+))?(?:\\.(?<patch>\\d+))?$",
+      "autoReplaceStringTemplate": "\"{{{depName}}}@{{#if newDigest}}{{{newDigest}}}\"; # {{{newValue}}}{{/if}}{{#unless newDigest}}{{{newValue}}}\"{{/unless}}"
     }
   ],
   "packageRules": [
@@ -33,6 +57,13 @@
       "matchDepTypes": ["action"],
       "matchUpdateTypes": ["minor", "patch"],
       "enabled": false
+    },
+    {
+      "description": "Pin actions added to the dogfood pipeline",
+      "matchFileNames": ["dev/ci.nix"],
+      "matchManagers": ["custom.regex"],
+      "matchDepTypes": ["action"],
+      "pinDigests": true
     }
   ]
 }
