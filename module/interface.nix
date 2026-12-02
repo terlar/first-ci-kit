@@ -225,5 +225,15 @@ in
         }
       '';
     };
+
+    childPipelineDefaults = lib.mkOption {
+      type = types.deferredModule;
+      default = { };
+      internal = true;
+      description = ''
+        Defaults merged into this pipeline's child pipelines. The top-level
+        `pipelineDefaults` is forwarded here so child pipelines inherit it.
+      '';
+    };
   };
 }

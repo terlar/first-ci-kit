@@ -35,6 +35,10 @@ in
         # Profiles are top-level; pipeline modules need them for e.g. jobSets per profile.
         inherit (topConfig) profiles;
       };
+      # Child pipelines are separate evaluations, so pass the defaults down
+      # explicitly. Without this, `pipelineDefaults` only reaches top-level
+      # pipelines and child workflows silently use the built-in defaults.
+      childPipelineDefaults = topConfig.pipelineDefaults;
       # Default templatePath follows the convention
       # "<templatesPath>/<name>/template.yml" so that pipelines used as
       # GitLab CI components require no explicit path configuration.
