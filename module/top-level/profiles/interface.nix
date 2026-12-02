@@ -68,8 +68,8 @@ in
         defaultText = lib.literalMD "`nix path-info --option narinfo-cache-negative-ttl 0 --store <url>`, or `false` without `url`";
         description = ''
           Command given one or more store paths as arguments, succeeding when
-          all are in the cache. Used to skip warming cached profiles and
-          uploading cached flake inputs; output is discarded.
+          all are in the cache. Used to skip warming cached profiles; output is
+          discarded.
         '';
         example = ''nix store verify --no-contents --recursive --store "$NIX_CACHE_URL" --trusted-public-keys "$NIX_CACHE_PUBLIC_KEY"'';
       };

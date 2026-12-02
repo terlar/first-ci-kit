@@ -116,18 +116,30 @@ setup() {
 	grep -q "nix flake archive --dry-run --json ./dev$" "$calls"
 }
 
-@test "profile_flake_inputs_upload skips when all inputs are cached" {
-	MOCK_CACHED=1 run profile_flake_inputs_upload . echo upload
-	[ "$status" -eq 0 ]
-	[ "$output" = ".: flake inputs already in cache, skipping" ]
-	! grep -q "nix flake archive --json" "$calls"
-}
-
-@test "profile_flake_inputs_upload fetches and uploads missing inputs" {
-	run profile_flake_inputs_upload ./dev echo upload
+@test "profile_flake_inputs_upload archives and uploads inputs" {
+	run profile_flake_inputs_upload . echo upload
 	[ "$status" -eq 0 ]
 	[ "$output" = "upload /nix/store/input" ]
-	grep -q "nix flake archive --json ./dev$" "$calls"
+	grep -q "nix flake archive --json \\.$" "$calls"
+}
+
+@test "profile_flake_inputs_upload skips when there are no inputs" {
+	nix() {
+		echo "nix $*" >>"$calls"
+		case "$1" in
+		eval)
+			if [[ $* == *ARCHIVE* ]]; then
+				echo -n ""
+			fi
+			;;
+		flake) echo '{}' ;;
+		esac
+	}
+	export -f nix
+	run profile_flake_inputs_upload . echo upload
+	[ "$status" -eq 0 ]
+	[ "$output" = ".: no flake inputs, skipping" ]
+	! grep -q "nix flake archive --json" "$calls"
 }
 
 @test "profile_flake_inputs_upload fails when listing fails" {

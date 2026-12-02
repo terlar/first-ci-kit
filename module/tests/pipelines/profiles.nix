@@ -278,6 +278,7 @@ in
         uploadUses = lib.filter (lib.hasPrefix "./") (runs (ghSteps cfg "p" "upload-flake-inputs"));
         cache = lib.hasInfix "profile_cache '\${{ inputs.profile }}'" (actionRun "profile-cache");
         upload = lib.hasInfix "profile_flake_input_paths" (actionRun "profile-upload-flake-inputs");
+        uploadHasPrecheck = lib.hasInfix "profile_is_cached" (actionRun "profile-upload-flake-inputs");
         # Each action defines only the functions it calls.
         functions = {
           cache = definedFunctions (actionRun "profile-cache");
@@ -297,6 +298,7 @@ in
       uploadUses = [ "./.github/actions/profile-upload-flake-inputs" ];
       cache = true;
       upload = true;
+      uploadHasPrecheck = false;
       comments = [ "\t# shellcheck disable=SC2016 # \${...} is Nix interpolation" ];
       functions = {
         cache = [
@@ -307,7 +309,6 @@ in
         upload = [
           "profile_flake_input_paths"
           "profile_flake_inputs_upload"
-          "profile_is_cached"
         ];
       };
     };

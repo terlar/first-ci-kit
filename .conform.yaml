@@ -28,9 +28,10 @@ policies:
           - job
           - job-interface
           - job-set
+          - pipelines
           - process-compose
+          - profiles
           - renovate
           - stacks
           - template
-          - pipelines
         descriptionLength: 72
