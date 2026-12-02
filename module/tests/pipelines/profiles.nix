@@ -195,6 +195,7 @@ in
             [ (lib.elemAt r 1) ];
         uploadMatrix = uploadJob.strategy.matrix.dir;
         uploadFailFast = uploadJob.strategy.fail-fast;
+        uploadEnv = uploadJob.env.DIR;
         upload = hasInfix "profile_flake_inputs_upload \"$DIR\" nix copy --to https://example.cachix.org" (
           map (s: s.run or null) uploadSteps
         );
@@ -209,6 +210,7 @@ in
         "./dev"
       ];
       uploadFailFast = false;
+      uploadEnv = "\${{ matrix.dir }}";
       upload = true;
     };
   };
