@@ -129,10 +129,7 @@ in
                 "profile_flake_input_paths"
                 "profile_flake_inputs_upload"
               ];
-              call = ''
-                profile_is_cached() { ${cfg.profileCache.checkCommand} "$@" >/dev/null 2>&1; }
-                profile_flake_inputs_upload "$DIR" ${warmup.uploadCommand}
-              '';
+              call = ''profile_flake_inputs_upload "$DIR" ${warmup.uploadCommand}'';
             };
           }
         ];
