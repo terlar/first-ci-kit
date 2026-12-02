@@ -55,6 +55,24 @@ let
     (lib.removePrefix "./" cfg.profileRegistry.file)
   ]
   ++ lib.optionals warmup.uploadFlakeInputs (map flakeLockPath warmup.flakeInputsDirs);
+
+  # Both warmup jobs get the user's setup steps and the same change detection.
+  warmupJob = {
+    imports = [
+      warmup.job
+      # Every branch the job defines also watches what changes profiles
+      # (the registry) and, when uploading them, the flake inputs.
+      {
+        options.branches = lib.mkOption {
+          type = lib.types.attrsOf (
+            lib.types.submoduleWith {
+              modules = [ { changes.paths = changePaths; } ];
+            }
+          );
+        };
+      }
+    ];
+  };
 in
 {
   imports = [ ./interface.nix ];
@@ -106,53 +124,59 @@ in
         description = "Upload flake inputs to the cache";
         steps = _: [
           {
-            run =
-              lib.throwIf (warmup.uploadCommand == "")
-                "first-ci-kit: profileCache.warmup.uploadFlakeInputs needs profileCache.url or uploadCommand"
-                (mkRun {
-                  functions = [
-                    "profile_flake_input_paths"
-                    "profile_flake_inputs_upload"
-                  ];
-                  call = ''
-                    profile_is_cached() { ${cfg.profileCache.checkCommand} "$@" >/dev/null 2>&1; }
-                    for dir in ${lib.escapeShellArgs warmup.flakeInputsDirs}; do
-                      profile_flake_inputs_upload "$dir" ${warmup.uploadCommand}
-                    done
-                  '';
-                });
+            run = mkRun {
+              functions = [
+                "profile_flake_input_paths"
+                "profile_flake_inputs_upload"
+              ];
+              call = ''
+                profile_is_cached() { ${cfg.profileCache.checkCommand} "$@" >/dev/null 2>&1; }
+                profile_flake_inputs_upload "$DIR" ${warmup.uploadCommand}
+              '';
+            };
           }
         ];
       };
 
-      pipelines.${warmup.pipeline}.jobs.${warmup.jobName} = {
-        imports = [
-          warmup.job
-          # Every branch the job defines also watches what changes profiles
-          # (the registry) and, when uploading them, the flake inputs.
-          {
-            options.branches = lib.mkOption {
-              type = lib.types.attrsOf (
-                lib.types.submoduleWith {
-                  modules = [ { changes.paths = changePaths; } ];
-                }
-              );
-            };
-          }
-        ];
-        # Between the job's own (setup) steps and its commands (mkAfter).
-        steps = lib.mkOrder 1400 (
-          map (name: {
-            name = "Cache profile ${name}";
-            block = "profile-cache";
-            inputs.profile = name;
-          }) profileNames
-          ++ lib.optional warmup.uploadFlakeInputs {
-            name = "Upload flake inputs";
-            block = "profile-upload-flake-inputs";
-          }
-        );
-      };
+      pipelines.${warmup.pipeline}.jobs = lib.mkMerge [
+        {
+          ${warmup.jobName} = {
+            imports = [ warmupJob ];
+            # Between the job's own (setup) steps and its commands (mkAfter).
+            steps = lib.mkOrder 1400 (
+              map (name: {
+                name = "Cache profile ${name}";
+                block = "profile-cache";
+                inputs.profile = name;
+              }) profileNames
+            );
+          };
+        }
+
+        (lib.mkIf warmup.uploadFlakeInputs (
+          lib.throwIf (warmup.uploadCommand == "")
+            "first-ci-kit: profileCache.warmup.uploadFlakeInputs needs profileCache.url or uploadCommand"
+            {
+              ${warmup.uploadJobName} = {
+                imports = [ warmupJob ];
+                github-actions = {
+                  strategy = {
+                    fail-fast = false;
+                    matrix.dir = warmup.flakeInputsDirs;
+                  };
+                  env.DIR = "\${{ matrix.dir }}";
+                };
+                gitlab-ci.parallel.matrix = [ { DIR = warmup.flakeInputsDirs; } ];
+                steps = lib.mkOrder 1400 [
+                  {
+                    name = "Upload flake inputs";
+                    block = "profile-upload-flake-inputs";
+                  }
+                ];
+              };
+            }
+        ))
+      ];
     })
   ];
 }

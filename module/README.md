@@ -345,7 +345,7 @@ list of string
 
 
 
-Job module merged into the warmup job: setup steps (e\.g\. a step
+Job module merged into warmup jobs: setup steps (e\.g\. a step
 block with cache write access, which run before the profile
 steps) and triggers\. Every branch it defines also watches
 ` profileRegistry.file ` and, with ` uploadFlakeInputs `, the
@@ -388,7 +388,7 @@ module
 
 
 
-Name of the warmup job\.
+Name of the warmup job that builds profiles\.
 
 
 
@@ -492,6 +492,30 @@ false
 
 ```nix
 true
+```
+
+*Declared by:*
+ - [top-level/profiles/interface\.nix](top-level/profiles/interface.nix)
+
+
+
+## first-ci-kit\.profileCache\.warmup\.uploadJobName
+
+
+
+Name of the job that uploads flake inputs, matrixed over ` flakeInputsDirs `\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+
+```nix
+"upload-flake-inputs"
 ```
 
 *Declared by:*

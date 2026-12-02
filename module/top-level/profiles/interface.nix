@@ -84,13 +84,18 @@ in
         jobName = lib.mkOption {
           type = types.str;
           default = "warm-profile-cache";
-          description = "Name of the warmup job.";
+          description = "Name of the warmup job that builds profiles.";
+        };
+        uploadJobName = lib.mkOption {
+          type = types.str;
+          default = "upload-flake-inputs";
+          description = "Name of the job that uploads flake inputs, matrixed over `flakeInputsDirs`.";
         };
         job = lib.mkOption {
           type = types.deferredModule;
           default = { };
           description = ''
-            Job module merged into the warmup job: setup steps (e.g. a step
+            Job module merged into warmup jobs: setup steps (e.g. a step
             block with cache write access, which run before the profile
             steps) and triggers. Every branch it defines also watches
             `profileRegistry.file` and, with `uploadFlakeInputs`, the
