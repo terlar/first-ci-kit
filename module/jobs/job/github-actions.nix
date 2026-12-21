@@ -59,6 +59,10 @@ let
     ) s varNames;
 
   nativeStepBlocksEnabled = rootConfig.github-actions.stepBlocks.mode == "native";
+  toGithubSteps = ci-lib.stepBlocks.toGithubSteps {
+    blocks = rootConfig.stepBlocks;
+    native = nativeStepBlocksEnabled;
+  };
   usesNativeStepBlocks = nativeStepBlocksEnabled && lib.any (step: step.block != null) config.steps;
 
   needs = lib.pipe config.needs [
@@ -139,14 +143,9 @@ in
           ]
         ))
         (lib.mkIf (config.steps != [ ]) (
-          lib.throwIf (usesNativeStepBlocks && !config.checkout.enable)
-            "job ${name}: native step blocks need checkout"
-            (
-              ci-lib.stepBlocks.toGithubSteps {
-                blocks = rootConfig.stepBlocks;
-                native = nativeStepBlocksEnabled;
-              } config.steps
-            )
+          lib.throwIf (
+            usesNativeStepBlocks && !config.checkout.enable
+          ) "job ${name}: native step blocks need checkout" (toGithubSteps config.steps)
         ))
         (lib.mkAfter (map (command: { run = command; }) config.commands))
       ];
@@ -175,10 +174,7 @@ in
           lib.mapAttrsToList (
             variant: v:
             map (step: step // { "if" = ci-lib.variants.andIf "matrix.variant == '${variant}'" step; }) (
-              ci-lib.stepBlocks.toGithubSteps {
-                blocks = rootConfig.stepBlocks;
-                native = nativeStepBlocksEnabled;
-              } v.steps
+              toGithubSteps v.steps
             )
           ) config.variants
         )

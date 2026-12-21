@@ -37,8 +37,6 @@ let
       vars = partitioned.right;
       others = partitioned.wrong;
 
-      noSteps = a: a // lib.optionalAttrs (stepsArg != null) { ${stepsArg} = [ ]; };
-
       singleJob =
         result:
         let
@@ -48,11 +46,8 @@ let
           "jobFactories.${name}: mode = \"matrix\" needs fn to return exactly one job and no jobSets"
           (lib.head jobs);
 
-      callJob = lib.flip lib.pipe [
-        noSteps
-        factory.fn
-        singleJob
-      ];
+      callJob =
+        a: singleJob (factory.fn (a // lib.optionalAttrs (stepsArg != null) { ${stepsArg} = [ ]; }));
 
       template = callJob (lib.head applications // lib.genAttrs vars variants.ref);
       concretes = map callJob applications;

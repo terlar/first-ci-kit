@@ -25,24 +25,20 @@ let
     end = "echo -e \"\\e[0Ksection_end:$(date +%s):${id}\\r\\e[0K\"";
   };
 
-  stepLines =
-    lib.throwIf (rootConfig.gitlab-ci.stepBlocks.mode == "native")
-      ''gitlab-ci.stepBlocks.mode = "native" is not supported yet; use "expanded"''
-      (
-        ci-lib.stepBlocks.toShellLines {
-          blocks = rootConfig.stepBlocks;
-          inherit nameLines;
-          raw = "gitlab-ci";
-        } config.steps
-      );
-
-  scriptLines = variantLines ++ stepLines ++ config.commands;
-
-  variantLines = ci-lib.variants.scriptLines (ci-lib.stepBlocks.toShellLines {
+  toShellLines = ci-lib.stepBlocks.toShellLines {
     blocks = rootConfig.stepBlocks;
     inherit nameLines;
     raw = "gitlab-ci";
-  }) config.variants;
+  };
+
+  stepLines =
+    lib.throwIf (rootConfig.gitlab-ci.stepBlocks.mode == "native")
+      ''gitlab-ci.stepBlocks.mode = "native" is not supported yet; use "expanded"''
+      (toShellLines config.steps);
+
+  scriptLines = variantLines ++ stepLines ++ config.commands;
+
+  variantLines = ci-lib.variants.scriptLines toShellLines config.variants;
 
   variantsWithChanges = lib.filterAttrs (_: v: v.changes != [ ]) config.variants;
 

@@ -73,13 +73,10 @@ let
           step // { "if" = "\${{ ${ci-lib.variants.andIf variantGuard step} }}"; };
       names = ci-lib.variants.varNames job.variants;
     in
-    if job.variants == { } then
-      rendered
-    else
-      lib.pipe rendered [
-        (r: r // lib.optionalAttrs (hasVariantChanges && r ? steps) { steps = map guardStep r.steps; })
-        (ci-lib.variants.substitute names (n: "\${{ matrix.${n} }}"))
-      ];
+    lib.pipe rendered [
+      (r: r // lib.optionalAttrs (hasVariantChanges && r ? steps) { steps = map guardStep r.steps; })
+      (ci-lib.variants.substitute names (n: "\${{ matrix.${n} }}"))
+    ];
 
   changes =
     lib.pipe (jobDerivedPaths // variantPaths // lib.filterAttrs (_: paths: paths != [ ]) extraPaths)
