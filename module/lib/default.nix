@@ -111,5 +111,6 @@ in
   variants = import ./variants.nix { inherit lib; };
 
   # Shell function `glob_to_regex`, inlined into scripts that match changes.paths.
-  globToRegexScript = builtins.readFile ../../packages/glob-to-regex/glob-to-regex.bash;
+  globToRegexScript =
+    lib.removeSuffix "\n" (builtins.readFile ../../packages/glob-to-regex/glob-to-regex.bash) + "\n";
 }

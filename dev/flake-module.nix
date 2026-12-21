@@ -69,9 +69,9 @@
       checks = {
         component-pipelines = import ./checks/component-pipelines.nix { inherit lib pkgs inputs; };
         gha-path-changes = pkgs.callPackage ./checks/gha-path-changes.nix { inherit config; };
-        glob-to-regex = pkgs.callPackage ./checks/glob-to-regex.nix { };
-        gitlab-variant-guard = pkgs.callPackage ./checks/gitlab-variant-guard.nix { inherit lib; };
         gha-job-summary = pkgs.callPackage ./checks/gha-job-summary.nix { };
+        gitlab-variant-guard = pkgs.callPackage ./checks/gitlab-variant-guard.nix { inherit lib; };
+        glob-to-regex = pkgs.callPackage ./checks/glob-to-regex.nix { };
         profile-scripts = pkgs.callPackage ./checks/profile-scripts.nix { };
         git-hooks = import ./checks/git-hooks.nix { inherit lib pkgs inputs; };
         step-block-actions = import ./checks/step-block-actions.nix { inherit lib pkgs inputs; };

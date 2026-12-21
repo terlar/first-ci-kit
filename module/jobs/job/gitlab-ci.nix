@@ -55,6 +55,7 @@ let
       )
     }*) set -- ;;
     esac
+    command -v sed >/dev/null || set --
     re=""
     for glob; do re="''${re:+$re|}$(glob_to_regex "$glob")"; done
     [ -n "$re" ] && re="^($re)$"
