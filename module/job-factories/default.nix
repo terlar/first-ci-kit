@@ -12,46 +12,65 @@ let
   # shortcut: only reads plain `branches.<b>.changes.paths` attrs, not mkMerge/mkIf-wrapped ones; evaluate the job if needed.
   branchPaths = job: lib.mapAttrs (_: b: b.changes.paths or [ ]) (job.branches or { });
 
+  # Only compared, so blanking (rather than removing) the paths suffices.
   withoutPaths =
     job:
-    job
-    // lib.optionalAttrs (job ? branches) {
-      branches = lib.mapAttrs (
-        _: b: b // lib.optionalAttrs (b ? changes) { changes = removeAttrs b.changes [ "paths" ]; }
-      ) job.branches;
+    lib.recursiveUpdate job {
+      branches = lib.mapAttrs (_: _: { changes.paths = null; }) (job.branches or { });
     };
 
   applyMatrix =
     name: factory:
     let
-      apps = factory.applications;
-      first = lib.head apps;
-      stepsArg = factory.variantArgs.steps;
-      argNames = lib.unique (lib.concatMap lib.attrNames apps);
-      varying = lib.filter (
-        n: n != stepsArg && lib.any (a: (a.${n} or null) != (first.${n} or null)) apps
-      ) argNames;
-      vars = lib.filter (n: lib.all (a: builtins.isString (a.${n} or null)) apps) varying;
-      others = lib.subtractLists vars varying;
+      inherit (factory) applications variantArgs;
+      stepsArg = variantArgs.steps;
+
+      differs = n: lib.length (lib.unique (map (a: a.${n} or null) applications)) > 1;
+      # Differing string args become matrix vars; any other differing arg must not affect the job.
+      partitioned = lib.pipe applications [
+        (lib.concatMap lib.attrNames)
+        lib.unique
+        (lib.remove stepsArg)
+        (lib.filter differs)
+        (lib.partition (n: lib.all (a: lib.isString (a.${n} or null)) applications))
+      ];
+      vars = partitioned.right;
+      others = partitioned.wrong;
 
       noSteps = a: a // lib.optionalAttrs (stepsArg != null) { ${stepsArg} = [ ]; };
 
       singleJob =
         result:
         let
-          jobs = result.jobs or { };
+          jobs = lib.attrValues (result.jobs or { });
         in
-        lib.throwIf (lib.length (lib.attrNames jobs) != 1 || (result.jobSets or { }) != { })
+        lib.throwIf (lib.length jobs != 1 || (result.jobSets or { }) != { })
           "jobFactories.${name}: mode = \"matrix\" needs fn to return exactly one job and no jobSets"
-          (lib.head (lib.attrValues jobs));
+          (lib.head jobs);
 
-      template = singleJob (factory.fn (noSteps first // lib.genAttrs vars variants.ref));
+      callJob = lib.flip lib.pipe [
+        noSteps
+        factory.fn
+        singleJob
+      ];
+
+      template = callJob (lib.head applications // lib.genAttrs vars variants.ref);
+      concretes = map callJob applications;
+
+      variantName =
+        index: application:
+        if variantArgs.name != null then
+          application.${variantArgs.name}
+        else if vars == [ ] then
+          toString index
+        else
+          lib.concatMapStringsSep "-" (n: application.${n}) vars;
 
       mkVariant =
-        index: app:
+        index: application:
         let
-          values = lib.genAttrs vars (n: app.${n});
-          concrete = singleJob (factory.fn (noSteps app));
+          values = lib.getAttrs vars application;
+          concrete = lib.elemAt concretes index;
           consistent = variants.equalModuloFunctions (withoutPaths (variants.bind values template)) (
             withoutPaths concrete
           );
@@ -64,32 +83,29 @@ let
                 "; differing non-string arguments (${lib.concatStringsSep ", " others}) may only affect change paths"
             }.
             Move the difference into a string argument or variantArgs, or use mode = "jobs".''
-          {
-            name =
-              if factory.variantArgs.name != null then
-                app.${factory.variantArgs.name}
-              else if vars == [ ] then
-                toString index
-              else
-                lib.concatMapStringsSep "-" (n: app.${n}) vars;
-            value = {
+          (
+            lib.nameValuePair (variantName index application) {
               vars = values;
-              changes = lib.unique (lib.concatLists (lib.attrValues (branchPaths concrete)));
-              steps = lib.optionals (stepsArg != null) (app.${stepsArg} or [ ]);
-            };
-            paths = branchPaths concrete;
-          };
-
-      built = lib.imap0 mkVariant apps;
+              changes = lib.pipe concrete [
+                branchPaths
+                lib.attrValues
+                lib.concatLists
+                lib.unique
+              ];
+              steps = lib.optionals (stepsArg != null) (application.${stepsArg} or [ ]);
+            }
+          );
     in
-    lib.optional (apps != [ ]) {
+    lib.optional (applications != [ ]) {
       jobs.${factory.matrixJobName} = lib.mkMerge [
         template
         {
-          variants = lib.listToAttrs (map (v: { inherit (v) name value; }) built);
-          branches = lib.mapAttrs (_: paths: { changes.paths = lib.concatLists paths; }) (
-            lib.zipAttrs (map (v: v.paths) built)
-          );
+          variants = lib.listToAttrs (lib.imap0 mkVariant applications);
+          branches = lib.pipe concretes [
+            (map branchPaths)
+            (lib.zipAttrsWith (_: lib.concatLists))
+            (lib.mapAttrs (_: paths: { changes.paths = paths; }))
+          ];
         }
       ];
     };
@@ -101,7 +117,7 @@ let
     ))
     lib.concatLists
   ];
-  applyAll = attr: lib.mkMerge (builtins.catAttrs attr applied);
+  applyAll = attr: lib.mkMerge (lib.catAttrs attr applied);
 in
 {
   imports = [ ./interface.nix ];
