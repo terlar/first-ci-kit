@@ -103,9 +103,9 @@ let
           variants =
             let
               list = lib.imap0 mkVariant applications;
-              names = map (v: v.name) list;
+              names = lib.catAttrs "name" list;
             in
-            lib.throwIf (lib.length (lib.unique names) != lib.length names)
+            lib.throwIf (!lib.allUnique names)
               "jobFactories.${name}: duplicate variant names ${toString names}; set variantArgs.name to a unique argument"
               (lib.listToAttrs list);
           branches = lib.pipe concretes [

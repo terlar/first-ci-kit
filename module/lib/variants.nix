@@ -7,11 +7,11 @@ let
   # Apply `f` to every string in `value`, keys included; functions pass through.
   mapStrings =
     f: value:
-    if builtins.isString value then
+    if lib.isString value then
       f value
-    else if builtins.isList value then
+    else if lib.isList value then
       map (mapStrings f) value
-    else if builtins.isAttrs value && !lib.isDerivation value then
+    else if lib.isAttrs value && !lib.isDerivation value then
       lib.mapAttrs' (name: v: lib.nameValuePair (f name) (mapStrings f v)) value
     else
       value;
@@ -28,7 +28,7 @@ rec {
       from = map ref names;
       to = map render names;
     in
-    mapStrings (builtins.replaceStrings from to) value;
+    mapStrings (lib.replaceStrings from to) value;
 
   # Replace references with the matching value from `vars`.
   bind = vars: substitute (lib.attrNames vars) (name: vars.${name});
@@ -61,11 +61,11 @@ rec {
   # Structural equality ignoring functions (module definitions may contain them).
   equalModuloFunctions =
     a: b:
-    if builtins.isFunction a && builtins.isFunction b then
+    if lib.isFunction a && lib.isFunction b then
       true
-    else if builtins.isList a && builtins.isList b then
-      builtins.length a == builtins.length b && lib.all lib.id (lib.zipListsWith equalModuloFunctions a b)
-    else if builtins.isAttrs a && builtins.isAttrs b && !lib.isDerivation a then
+    else if lib.isList a && lib.isList b then
+      lib.length a == lib.length b && lib.all lib.id (lib.zipListsWith equalModuloFunctions a b)
+    else if lib.isAttrs a && lib.isAttrs b && !lib.isDerivation a then
       lib.attrNames a == lib.attrNames b
       && lib.all (name: equalModuloFunctions a.${name} b.${name}) (lib.attrNames a)
     else
@@ -75,17 +75,17 @@ rec {
   globToRegex =
     glob:
     let
-      escaped = builtins.replaceStrings [ "." ] [ "\\." ] glob;
+      escaped = lib.replaceStrings [ "." ] [ "\\." ] glob;
       marks = [
         "__DIRANY__"
         "__SLASHANY__"
         "__ANYSLASH__"
         "__ANYANY__"
       ];
-      marked = builtins.replaceStrings [ "/**/" "/**" "**/" "**" ] marks escaped;
-      single = builtins.replaceStrings [ "*" ] [ "[^/]*" ] marked;
+      marked = lib.replaceStrings [ "/**/" "/**" "**/" "**" ] marks escaped;
+      single = lib.replaceStrings [ "*" ] [ "[^/]*" ] marked;
     in
-    builtins.replaceStrings marks [ "/(.*/)?" "(/.*)?" "(.*/)?" ".*" ] single;
+    lib.replaceStrings marks [ "/(.*/)?" "(/.*)?" "(.*/)?" ".*" ] single;
 
   globsToRegex = globs: "^(${lib.concatMapStringsSep "|" globToRegex globs})$";
 

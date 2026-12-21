@@ -39,7 +39,7 @@ let
 
   # One change group per variant with paths, keyed "<changesKey>-<variant>".
   variantPaths = lib.pipe enabledJobs [
-    builtins.attrValues
+    lib.attrValues
     (lib.concatMap (
       job:
       lib.mapAttrsToList (variant: v: lib.nameValuePair "${job.changesKey}-${variant}" v.changes) (
@@ -77,7 +77,7 @@ let
       rendered
     else
       lib.pipe rendered [
-        (r: if hasVariantChanges && r ? steps then r // { steps = map guardStep r.steps; } else r)
+        (r: r // lib.optionalAttrs (hasVariantChanges && r ? steps) { steps = map guardStep r.steps; })
         (ci-lib.variants.substitute names (n: "\${{ matrix.${n} }}"))
       ];
 

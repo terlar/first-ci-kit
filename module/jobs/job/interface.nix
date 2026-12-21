@@ -327,13 +327,14 @@ in
             lib.attrNames variants
           );
         in
-        lib.throwIf (invalid != [ ])
-          "job ${name}: invalid variant var names ${toString invalid} (need shell names, `variant` is reserved)"
-          (
-            lib.throwIf (invalidVariants != [ ])
-              "job ${name}: invalid variant names ${toString invalidVariants} (allowed: A-Z a-z 0-9 _ . -)"
-              variants
-          );
+        lib.pipe variants [
+          (lib.throwIf (invalid != [ ])
+            "job ${name}: invalid variant var names ${toString invalid} (need shell names, `variant` is reserved)"
+          )
+          (lib.throwIf (
+            invalidVariants != [ ]
+          ) "job ${name}: invalid variant names ${toString invalidVariants} (allowed: A-Z a-z 0-9 _ . -)")
+        ];
       description = ''
         Render this job as a matrix: one run per variant. Reference a
         variable in any job string with `ci-lib.variants.ref "<name>"`;
