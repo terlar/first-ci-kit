@@ -130,7 +130,12 @@ in
     processes =
       lib.pipe enabledJobs [
         (lib.filterAttrs (_: job: job.pipelineCall == null))
-        (lib.mapAttrs (_: mkProcessConfig))
+        (lib.mapAttrs (
+          name: job:
+          lib.throwIf (job.variants != { })
+            "process-compose: job ${name} has variants, which are not supported; set process-compose.enable = false or use mode = \"jobs\""
+            (mkProcessConfig job)
+        ))
       ]
       // lib.pipe pipelineCallJobs [
         (lib.filterAttrs (_: job: job.process-compose.enable))

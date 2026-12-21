@@ -108,4 +108,5 @@ in
   gitlab-ci = import ./gitlab-ci.nix { inherit lib; };
   process-compose = import ./process-compose.nix { inherit lib; };
   stepBlocks = import ./step-blocks.nix { inherit lib; };
+  variants = import ./variants.nix { inherit lib; };
 }

@@ -97,6 +97,31 @@ let
     };
   };
 
+  variantType = types.submodule {
+    options = {
+      vars = lib.mkOption {
+        type = types.attrsOf types.str;
+        default = { };
+        description = "Matrix variables of this variant. Names must be valid shell variable names.";
+      };
+
+      changes = lib.mkOption {
+        type = types.listOf types.str;
+        default = [ ];
+        description = ''
+          Paths affecting this variant. When none of them changed, the
+          variant runs but skips its work. Empty means always do the work.
+        '';
+      };
+
+      steps = lib.mkOption {
+        type = types.listOf ci-lib.types.stepType;
+        default = [ ];
+        description = "Steps only this variant runs, before the job's own steps.";
+      };
+    };
+  };
+
   expandNeedJobSet =
     need:
     if need.jobSet == null then
@@ -286,6 +311,40 @@ in
           { run = "make build"; }
           { block = "nix-cache"; inputs.key = "cargo"; }
         ]
+      '';
+    };
+
+    variants = lib.mkOption {
+      type = types.attrsOf variantType;
+      default = { };
+      apply =
+        variants:
+        let
+          names = lib.unique (lib.concatMap (v: lib.attrNames v.vars) (lib.attrValues variants));
+          invalid = lib.filter (n: n == "variant" || builtins.match "[A-Za-z_][A-Za-z0-9_]*" n == null) names;
+        in
+        lib.throwIf (invalid != [ ])
+          "job ${name}: invalid variant var names ${toString invalid} (need shell names, `variant` is reserved)"
+          variants;
+      description = ''
+        Render this job as a matrix: one run per variant. Reference a
+        variable in any job string with `ci-lib.variants.ref "<name>"`;
+        it renders as `''${{ matrix.<name> }}` (GitHub Actions) or
+        `''${<name>}` (GitLab CI). Every variant also gets the variable
+        `variant`, holding its name.
+
+        Usually set by a job factory with `mode = "matrix"`. Not supported
+        by process-compose.
+      '';
+      example = lib.literalExpression ''
+        {
+          go = {
+            vars.language = "go";
+            changes = [ "**/*.go" ];
+            steps = [ { block = "setup-go"; } ];
+          };
+          actions.vars.language = "actions";
+        }
       '';
     };
 

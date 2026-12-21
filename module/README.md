@@ -2566,6 +2566,126 @@ in
 
 
 
+## jobFactories\.\<name>\.matrixJobName
+
+
+
+Name of the job rendered in ` matrix ` mode\.
+
+
+
+*Type:*
+string
+
+
+
+*Default:*
+the factory name
+
+*Declared by:*
+ - [job-factories/interface\.nix](job-factories/interface.nix)
+
+
+
+## jobFactories\.\<name>\.mode
+
+
+
+How ` applications ` are rendered\. ` jobs ` calls ` fn ` once per
+application\. ` matrix ` renders one job with a variant per
+application (see job ` variants `): ` fn ` is called with
+references for string arguments that differ between
+applications, so it may only use them inside strings\.
+Change paths are read per application\. Other differing
+arguments must be listed in ` variantArgs `\. ` fn ` must return
+exactly one job\.
+
+
+
+*Type:*
+one of “jobs”, “matrix”
+
+
+
+*Default:*
+
+```nix
+"jobs"
+```
+
+*Declared by:*
+ - [job-factories/interface\.nix](job-factories/interface.nix)
+
+
+
+## jobFactories\.\<name>\.variantArgs\.name
+
+
+
+Name of the ` fn ` argument whose value names each variant in
+` matrix ` mode\. ` null ` joins all differing string arguments
+with ` - `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+"language"
+```
+
+*Declared by:*
+ - [job-factories/interface\.nix](job-factories/interface.nix)
+
+
+
+## jobFactories\.\<name>\.variantArgs\.steps
+
+
+
+Name of the ` fn ` argument holding steps specific to one
+application\. In ` matrix ` mode ` fn ` gets ` [ ] ` for it and the
+steps become that variant’s ` steps `\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+
+
+*Example:*
+
+```nix
+"steps"
+```
+
+*Declared by:*
+ - [job-factories/interface\.nix](job-factories/interface.nix)
+
+
+
 ## jobSets
 
 
@@ -4053,8 +4173,6 @@ true
 
 ## jobs\.\<name>\.pipelineCall\.gitlab-ci\.allRulesInput
 
-
-
 When set to an input name, automatically computes all GitLab CI
 rules (MR + push) from the job’s ` branches ` config and passes them
 as that input to the child pipeline\. Unlike ` rulesInput `, this can
@@ -4163,6 +4281,8 @@ null
 
 
 ## jobs\.\<name>\.pipelineCall\.gitlab-ci\.rulesInput
+
+
 
 When set to an input name (e\.g\. ` "rules" `), automatically computes
 all GitLab CI rules (MR + push) from the job’s ` branches ` config and
@@ -4725,6 +4845,294 @@ list of string
 
 ```nix
 [ "deploy" ]
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants
+
+
+
+Render this job as a matrix: one run per variant\. Reference a
+variable in any job string with ` ci-lib.variants.ref "<name>" `;
+it renders as ` ${{ matrix.<name> }} ` (GitHub Actions) or
+` ${<name>} ` (GitLab CI)\. Every variant also gets the variable
+` variant `, holding its name\.
+
+Usually set by a job factory with ` mode = "matrix" `\. Not supported
+by process-compose\.
+
+
+
+*Type:*
+attribute set of (submodule)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  go = {
+    vars.language = "go";
+    changes = [ "**/*.go" ];
+    steps = [ { block = "setup-go"; } ];
+  };
+  actions.vars.language = "actions";
+}
+
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants\.\<name>\.changes
+
+
+
+Paths affecting this variant\. When none of them changed, the
+variant runs but skips its work\. Empty means always do the work\.
+
+
+
+*Type:*
+list of string
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants\.\<name>\.steps
+
+
+
+Steps only this variant runs, before the job’s own steps\.
+
+
+
+*Type:*
+list of (submodule)
+
+
+
+*Default:*
+
+```nix
+[ ]
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants\.\<name>\.steps\.\*\.block
+
+
+
+Name of a stepBlocks entry to use\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants\.\<name>\.steps\.\*\.env
+
+
+
+Environment variables for this step\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants\.\<name>\.steps\.\*\.github-actions
+
+
+
+Raw GitHub Actions step attrs, merged over the rendered step for ` run `/` block ` (native mode); a GitHub-only step on its own\.
+
+
+
+*Type:*
+null or (attribute set of anything)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants\.\<name>\.steps\.\*\.gitlab-ci
+
+
+
+GitLab script lines for a GitLab-only step; ignored when ` run ` or ` block ` is set\.
+
+
+
+*Type:*
+null or (list of string)
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants\.\<name>\.steps\.\*\.inputs
+
+
+
+Inputs passed to the block\. Only valid together with ` block `\.
+
+
+
+*Type:*
+attribute set of (string or boolean or signed integer)
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants\.\<name>\.steps\.\*\.name
+
+
+
+Optional display name for the step\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants\.\<name>\.steps\.\*\.run
+
+
+
+Shell command to run\.
+
+
+
+*Type:*
+null or string
+
+
+
+*Default:*
+
+```nix
+null
+```
+
+*Declared by:*
+ - [jobs/job/interface\.nix](jobs/job/interface.nix)
+
+
+
+## jobs\.\<name>\.variants\.\<name>\.vars
+
+
+
+Matrix variables of this variant\. Names must be valid shell variable names\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+{ }
 ```
 
 *Declared by:*

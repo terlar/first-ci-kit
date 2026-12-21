@@ -86,6 +86,8 @@ let
   # A job has changes detection if any of its branch configs have changes.paths set.
   hasChanges = anyBranch (b: b.changes.paths != [ ]);
 
+  variantsHaveChanges = lib.any (v: v.changes != [ ]) (lib.attrValues config.variants);
+
   # A job is MR-only if it has onMergeRequest branches but no onPush branches.
   # Such jobs need an explicit event_name guard so they don't run on push pipelines.
   onlyOnMergeRequest = anyBranch (b: b.triggers.onMergeRequest) && !anyBranch (b: b.triggers.onPush);
@@ -113,7 +115,7 @@ in
   config.github-actions = lib.mkMerge [
     {
       needs = lib.mkMerge [
-        (lib.mkIf hasChanges [ "changes" ])
+        (lib.mkIf (hasChanges || variantsHaveChanges) [ "changes" ])
         (lib.mkIf (needJobs != [ ]) needJobs)
       ];
 
@@ -149,6 +151,35 @@ in
         (lib.mkAfter (map (command: { run = command; }) config.commands))
       ];
     }
+
+    (lib.mkIf (config.variants != { }) {
+      name = lib.mkDefault "${name} (\${{ matrix.variant }})";
+      strategy = {
+        fail-fast = lib.mkDefault false;
+        matrix.include = lib.mapAttrsToList (
+          variant: vars:
+          vars
+          // lib.optionalAttrs variantsHaveChanges {
+            changes-key = lib.optionalString (config.variants.${variant}.changes != [ ]) (
+              transformJobName "${config.changesKey}-${variant}"
+            );
+          }
+        ) (ci-lib.variants.withVariant config.variants);
+      };
+      steps = lib.mkOrder 950 (
+        lib.concatLists (
+          lib.mapAttrsToList (
+            variant: v:
+            map (step: step // { "if" = ci-lib.variants.andIf "matrix.variant == '${variant}'" step; }) (
+              ci-lib.stepBlocks.toGithubSteps {
+                blocks = rootConfig.stepBlocks;
+                native = nativeStepBlocksEnabled;
+              } v.steps
+            )
+          ) config.variants
+        )
+      );
+    })
 
     (lib.mkIf (config.env != { }) {
       env = lib.mapAttrs (_: lib.mkDefault) config.env;

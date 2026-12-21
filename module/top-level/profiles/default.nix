@@ -1,6 +1,7 @@
 { lib, config, ... }:
 
 let
+  ci-lib = import ../../lib { inherit lib; };
   cfg = config;
   profileNames = lib.attrNames cfg.profiles;
 
@@ -158,13 +159,12 @@ in
                 imports = [ warmupJob ];
                 github-actions = {
                   name = lib.mkForce "Upload flake inputs";
-                  strategy = {
-                    fail-fast = false;
-                    matrix.dir = warmup.flakeInputsDirs;
-                  };
-                  env.DIR = "\${{ matrix.dir }}";
+                  # GitLab sets matrix vars as env itself.
+                  env.DIR = ci-lib.variants.ref "DIR";
                 };
-                gitlab-ci.parallel.matrix = [ { DIR = warmup.flakeInputsDirs; } ];
+                variants = lib.genAttrs warmup.flakeInputsDirs (dir: {
+                  vars.DIR = dir;
+                });
                 steps = lib.mkOrder 1400 [
                   {
                     name = "Upload flake inputs";
