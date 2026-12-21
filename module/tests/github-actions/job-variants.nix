@@ -146,7 +146,7 @@ in
       in
       {
         inherit (job) parallel script;
-        guard = lib.hasInfix "go) re='^((.*/)?[^/]*\\.go|\\.github/workflows/codeql\\.yml)$' ;;" (
+        guard = lib.hasInfix "go) set -- '**/*.go' .github/workflows/codeql.yml ;;" (
           lib.head job.before_script
         );
         changes = (lib.head job.rules).changes.paths;

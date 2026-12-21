@@ -114,7 +114,7 @@ let
 
   changesActionName = "first-ci-kit-changes";
   nativeChanges = config.github-actions.changes.mode == "native";
-  diffScript = builtins.readFile ../../packages/gha-path-changes/main.bash;
+  diffScript = ci-lib.globToRegexScript + builtins.readFile ../../packages/gha-path-changes/main.bash;
 
   # Inputs of the diff step; the expanded step gets them as env, the native
   # step passes them to the composite action.

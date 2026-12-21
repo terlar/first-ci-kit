@@ -1,4 +1,4 @@
-{ test-lib, ... }:
+{ test-lib, ci-lib, ... }:
 
 {
   # triggers.onDemand = true wires ON_DEMAND_BASE_REF into the changes job env
@@ -29,7 +29,7 @@
           FORCE_RUN_ALL = "\${{ inputs.force_run_all }}";
           ON_DEMAND_BASE_REF = "production";
         };
-        run = builtins.readFile ../../../packages/gha-path-changes/main.bash;
+        run = ci-lib.globToRegexScript + builtins.readFile ../../../packages/gha-path-changes/main.bash;
       }
     ];
   };
@@ -63,7 +63,7 @@
           FORCE_RUN_ALL = "\${{ inputs.force_run_all }}";
           ON_DEMAND_BASE_REF = "trunk";
         };
-        run = builtins.readFile ../../../packages/gha-path-changes/main.bash;
+        run = ci-lib.globToRegexScript + builtins.readFile ../../../packages/gha-path-changes/main.bash;
       }
     ];
   };
@@ -95,7 +95,7 @@
           GITHUB_EVENT_AFTER = "\${{ github.event.after }}";
           FORCE_RUN_ALL = "\${{ inputs.force_run_all }}";
         };
-        run = builtins.readFile ../../../packages/gha-path-changes/main.bash;
+        run = ci-lib.globToRegexScript + builtins.readFile ../../../packages/gha-path-changes/main.bash;
       }
     ];
   };

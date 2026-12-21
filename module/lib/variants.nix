@@ -71,24 +71,6 @@ rec {
     else
       a == b;
 
-  # Glob (as used in changes.paths) to an anchored ERE; mirrors gha-path-changes.
-  globToRegex =
-    glob:
-    let
-      escaped = lib.replaceStrings [ "." ] [ "\\." ] glob;
-      marks = [
-        "__DIRANY__"
-        "__SLASHANY__"
-        "__ANYSLASH__"
-        "__ANYANY__"
-      ];
-      marked = lib.replaceStrings [ "/**/" "/**" "**/" "**" ] marks escaped;
-      single = lib.replaceStrings [ "*" ] [ "[^/]*" ] marked;
-    in
-    lib.replaceStrings marks [ "/(.*/)?" "(/.*)?" "(.*/)?" ".*" ] single;
-
-  globsToRegex = globs: "^(${lib.concatMapStringsSep "|" globToRegex globs})$";
-
   # GitHub step `if` combining `cond` with the step's own `if`, if any.
   andIf =
     cond: step:

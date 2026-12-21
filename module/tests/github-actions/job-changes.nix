@@ -1,4 +1,4 @@
-{ test-lib, ... }:
+{ test-lib, ci-lib, ... }:
 
 let
   forceRunAllInput = {
@@ -9,7 +9,7 @@ let
   diffStep =
     {
       DIFF_PATHS,
-      run ? builtins.readFile ../../../packages/gha-path-changes/main.bash,
+      run ? ci-lib.globToRegexScript + builtins.readFile ../../../packages/gha-path-changes/main.bash,
     }:
     {
       id = "diff";

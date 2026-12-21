@@ -2,6 +2,7 @@
   writeShellApplication,
   git,
   gnugrep,
+  gnused,
   coreutils,
 }:
 
@@ -10,7 +11,8 @@ writeShellApplication {
   runtimeInputs = [
     git
     gnugrep
+    gnused
     coreutils
   ];
-  text = builtins.readFile ./main.bash;
+  text = builtins.readFile ../glob-to-regex/glob-to-regex.bash + builtins.readFile ./main.bash;
 }
