@@ -109,4 +109,8 @@ in
   process-compose = import ./process-compose.nix { inherit lib; };
   stepBlocks = import ./step-blocks.nix { inherit lib; };
   variants = import ./variants.nix { inherit lib; };
+
+  # Shell function `glob_to_regex`, inlined into scripts that match changes.paths.
+  globToRegexScript =
+    lib.removeSuffix "\n" (builtins.readFile ../../packages/glob-to-regex/glob-to-regex.bash) + "\n";
 }

@@ -1,4 +1,4 @@
-{ test-lib, ... }:
+{ test-lib, ci-lib, ... }:
 
 let
   forceRunAllInput = {
@@ -50,7 +50,7 @@ in
                 GITHUB_EVENT_AFTER = "\${{ github.event.after }}";
                 FORCE_RUN_ALL = "\${{ inputs.force_run_all }}";
               };
-              run = builtins.readFile ../../../packages/gha-path-changes/main.bash;
+              run = ci-lib.globToRegexScript + builtins.readFile ../../../packages/gha-path-changes/main.bash;
             }
           ];
         };

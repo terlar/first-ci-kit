@@ -45,28 +45,7 @@ change_lines=()
 for p in $DIFF_PATHS; do
 	group="${p%:*}"
 	pattern="${p##*:}"
-	# Convert glob pattern to ERE for grep.
-	# Use placeholders for ** patterns first, then convert *, then restore
-	# placeholders — this prevents the * in ERE replacements (e.g. .*)
-	# from being incorrectly re-converted by the s|\*|[^/]*| step.
-	#   /**/   →  /(.*/)?   (zero or more intermediate directories)
-	#   /**    →  (/.*)?    (optional slash + anything, at end)
-	#   **/    →  (.*/)?    (zero or more leading directories)
-	#   **     →  .*        (any characters including slashes)
-	#   *      →  [^/]*     (any characters within a single path component)
-	#   .      →  \.        (literal dot)
-	regex=$(printf '%s' "$pattern" |
-		sed \
-			-e 's/\./\\./g' \
-			-e 's|/\*\*/|__DIRANY__|g' \
-			-e 's|/\*\*|__SLASHANY__|g' \
-			-e 's|\*\*/|__ANYSLASH__|g' \
-			-e 's|\*\*|__ANYANY__|g' \
-			-e 's|\*|[^/]*|g' \
-			-e 's|__DIRANY__|/(.*/)?|g' \
-			-e 's|__SLASHANY__|(/.*)?|g' \
-			-e 's|__ANYSLASH__|(.*/)?|g' \
-			-e 's|__ANYANY__|.*|g')
+	regex=$(glob_to_regex "$pattern")
 	if echo "$files" | grep -qE "^(${regex})$"; then
 		change_lines+=("\"$group\":true")
 	else

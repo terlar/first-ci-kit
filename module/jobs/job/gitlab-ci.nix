@@ -45,16 +45,20 @@ let
   # Runs inside the job, so a variant without changes ends early, successfully.
   # Without a usable diff base (new branch, schedule, fetch failure) it does the work.
   variantGuard = ''
+    ${ci-lib.globToRegexScript}
     case "$variant" in
     ${
       lib.concatStrings (
         lib.mapAttrsToList (
-          variant: v:
-          "${lib.escapeShellArg variant}) re=${lib.escapeShellArg (ci-lib.variants.globsToRegex v.changes)} ;;\n"
+          variant: v: "${lib.escapeShellArg variant}) set -- ${lib.escapeShellArgs v.changes} ;;\n"
         ) variantsWithChanges
       )
-    }*) re="" ;;
+    }*) set -- ;;
     esac
+    command -v sed >/dev/null || set --
+    re=""
+    for glob; do re="''${re:+$re|}$(glob_to_regex "$glob")"; done
+    [ -n "$re" ] && re="^($re)$"
     base="''${CI_MERGE_REQUEST_DIFF_BASE_SHA:-$CI_COMMIT_BEFORE_SHA}"
     if [ -n "$re" ] && [ -n "$base" ] && [ "''${base#0000000}" = "$base" ] &&
       git fetch --quiet --depth=1 origin "$base" &&
