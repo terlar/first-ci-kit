@@ -20,12 +20,15 @@ let
     end = "";
   };
 
-  stepLines = ci-lib.stepBlocks.toShellLines {
+  toShellLines = ci-lib.stepBlocks.toShellLines {
     blocks = rootConfig.stepBlocks;
     inherit nameLines;
-  } config.steps;
+  };
 
-  commandLines = stepLines ++ config.commands;
+  commandLines =
+    ci-lib.variants.scriptLines toShellLines config.variants
+    ++ toShellLines config.steps
+    ++ config.commands;
 in
 {
   imports = [ ./interface.nix ];

@@ -38,22 +38,11 @@ let
 
   scriptLines = variantLines ++ stepLines ++ config.commands;
 
-  variantLines = lib.concatLists (
-    lib.mapAttrsToList (
-      variant: v:
-      let
-        lines = ci-lib.stepBlocks.toShellLines {
-          blocks = rootConfig.stepBlocks;
-          inherit nameLines;
-          raw = "gitlab-ci";
-        } v.steps;
-      in
-      lib.optional (lines != [ ]) ''
-        if [ "$variant" = ${lib.escapeShellArg variant} ]; then
-        ${lib.concatStringsSep "\n" lines}
-        fi''
-    ) config.variants
-  );
+  variantLines = ci-lib.variants.scriptLines (ci-lib.stepBlocks.toShellLines {
+    blocks = rootConfig.stepBlocks;
+    inherit nameLines;
+    raw = "gitlab-ci";
+  }) config.variants;
 
   variantsWithChanges = lib.filterAttrs (_: v: v.changes != [ ]) config.variants;
 

@@ -333,8 +333,9 @@ in
         `''${<name>}` (GitLab CI). Every variant also gets the variable
         `variant`, holding its name.
 
-        Usually set by a job factory with `mode = "matrix"`. Not supported
-        by process-compose.
+        Usually set by a job factory with `mode = "matrix"`. process-compose
+        runs one process per variant (`<job>_<variant>`) plus a `<job>`
+        process completing after all of them; `changes` is ignored there.
       '';
       example = lib.literalExpression ''
         {

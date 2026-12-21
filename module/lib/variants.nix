@@ -41,6 +41,23 @@ rec {
     variants:
     lib.unique ([ "variant" ] ++ lib.concatMap (v: lib.attrNames v.vars) (lib.attrValues variants));
 
+  # Shell script entries running each variant's steps only for that variant,
+  # selected by the `variant` env var. `toLines` renders steps to lines.
+  scriptLines =
+    toLines: variants:
+    lib.concatLists (
+      lib.mapAttrsToList (
+        variant: v:
+        let
+          lines = toLines v.steps;
+        in
+        lib.optional (lines != [ ]) ''
+          if [ "$variant" = ${lib.escapeShellArg variant} ]; then
+          ${lib.concatStringsSep "\n" lines}
+          fi''
+      ) variants
+    );
+
   # Structural equality ignoring functions (module definitions may contain them).
   equalModuloFunctions =
     a: b:
