@@ -59,6 +59,10 @@ let
     ) s varNames;
 
   nativeStepBlocksEnabled = rootConfig.github-actions.stepBlocks.mode == "native";
+  toGithubSteps = ci-lib.stepBlocks.toGithubSteps {
+    blocks = rootConfig.stepBlocks;
+    native = nativeStepBlocksEnabled;
+  };
   usesNativeStepBlocks = nativeStepBlocksEnabled && lib.any (step: step.block != null) config.steps;
 
   needs = lib.pipe config.needs [
@@ -85,6 +89,8 @@ let
 
   # A job has changes detection if any of its branch configs have changes.paths set.
   hasChanges = anyBranch (b: b.changes.paths != [ ]);
+
+  variantsHaveChanges = lib.any (v: v.changes != [ ]) (lib.attrValues config.variants);
 
   # A job is MR-only if it has onMergeRequest branches but no onPush branches.
   # Such jobs need an explicit event_name guard so they don't run on push pipelines.
@@ -113,7 +119,7 @@ in
   config.github-actions = lib.mkMerge [
     {
       needs = lib.mkMerge [
-        (lib.mkIf hasChanges [ "changes" ])
+        (lib.mkIf (hasChanges || variantsHaveChanges) [ "changes" ])
         (lib.mkIf (needJobs != [ ]) needJobs)
       ];
 
@@ -137,18 +143,43 @@ in
           ]
         ))
         (lib.mkIf (config.steps != [ ]) (
-          lib.throwIf (usesNativeStepBlocks && !config.checkout.enable)
-            "job ${name}: native step blocks need checkout"
-            (
-              ci-lib.stepBlocks.toGithubSteps {
-                blocks = rootConfig.stepBlocks;
-                native = nativeStepBlocksEnabled;
-              } config.steps
-            )
+          lib.throwIf (
+            usesNativeStepBlocks && !config.checkout.enable
+          ) "job ${name}: native step blocks need checkout" (toGithubSteps config.steps)
         ))
         (lib.mkAfter (map (command: { run = command; }) config.commands))
       ];
     }
+
+    (lib.mkIf (config.variants != { }) {
+      name = lib.mkDefault "${name} (\${{ matrix.variant }})";
+      # GitLab and process-compose export matrix vars as env; match that.
+      env = lib.genAttrs (ci-lib.variants.varNames config.variants) (
+        n: lib.mkDefault (ci-lib.variants.ref n)
+      );
+      strategy = {
+        fail-fast = lib.mkDefault false;
+        matrix.include = lib.mapAttrsToList (
+          variant: vars:
+          vars
+          // lib.optionalAttrs variantsHaveChanges {
+            changes-key = lib.optionalString (config.variants.${variant}.changes != [ ]) (
+              transformJobName "${config.changesKey}-${variant}"
+            );
+          }
+        ) (ci-lib.variants.withVariant config.variants);
+      };
+      steps = lib.mkOrder 950 (
+        lib.concatLists (
+          lib.mapAttrsToList (
+            variant: v:
+            map (step: step // { "if" = ci-lib.variants.andIf "matrix.variant == '${variant}'" step; }) (
+              toGithubSteps v.steps
+            )
+          ) config.variants
+        )
+      );
+    })
 
     (lib.mkIf (config.env != { }) {
       env = lib.mapAttrs (_: lib.mkDefault) config.env;

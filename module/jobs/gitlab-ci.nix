@@ -145,7 +145,9 @@ in
   config.gitlab-ci.settings = lib.mkMerge [
     (lib.mapAttrs' (name: job: {
       name = config.gitlab-ci.transformJobName name;
-      value = lib.filterAttrs (_: v: v != { }) (builtins.removeAttrs job.gitlab-ci [ "enable" ]);
+      value = ci-lib.variants.substitute (ci-lib.variants.varNames job.variants) (n: "\${${n}}") (
+        lib.filterAttrs (_: v: v != { }) (builtins.removeAttrs job.gitlab-ci [ "enable" ])
+      );
     }) enabledJobs)
 
     (lib.mkIf (!config.gitlab-ci.inlinePipelineCalls && pipelineCallJobs != { }) {

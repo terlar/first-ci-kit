@@ -194,7 +194,7 @@ in
           hasInfix "nix path-info --option narinfo-cache-negative-ttl 0 --store https://example.cachix.org"
             [ (lib.elemAt r 1) ];
         uploadName = uploadJob.name;
-        uploadMatrix = uploadJob.strategy.matrix.dir;
+        uploadMatrix = map (e: e.DIR) uploadJob.strategy.matrix.include;
         uploadFailFast = uploadJob.strategy.fail-fast;
         uploadEnv = uploadJob.env.DIR;
         upload = hasInfix "profile_flake_inputs_upload \"$DIR\" nix copy --to https://example.cachix.org" (
@@ -212,7 +212,7 @@ in
       ];
       uploadName = "Upload flake inputs";
       uploadFailFast = false;
-      uploadEnv = "\${{ matrix.dir }}";
+      uploadEnv = "\${{ matrix.DIR }}";
       upload = true;
     };
   };
@@ -247,7 +247,12 @@ in
     expected = {
       cache = true;
       last = "after";
-      uploadMatrix = [ { DIR = [ "." ]; } ];
+      uploadMatrix = [
+        {
+          DIR = [ "." ];
+          variant = [ "0" ];
+        }
+      ];
       upload = true;
     };
   };

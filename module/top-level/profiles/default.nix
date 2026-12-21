@@ -158,13 +158,11 @@ in
                 imports = [ warmupJob ];
                 github-actions = {
                   name = lib.mkForce "Upload flake inputs";
-                  strategy = {
-                    fail-fast = false;
-                    matrix.dir = warmup.flakeInputsDirs;
-                  };
-                  env.DIR = "\${{ matrix.dir }}";
                 };
-                gitlab-ci.parallel.matrix = [ { DIR = warmup.flakeInputsDirs; } ];
+                # Indexed: dirs like "./a/b" are not valid variant names.
+                variants = lib.listToAttrs (
+                  lib.imap0 (i: dir: lib.nameValuePair (toString i) { vars.DIR = dir; }) warmup.flakeInputsDirs
+                );
                 steps = lib.mkOrder 1400 [
                   {
                     name = "Upload flake inputs";

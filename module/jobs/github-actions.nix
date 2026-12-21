@@ -1,4 +1,9 @@
-{ lib, config, ... }:
+{
+  lib,
+  ci-lib,
+  config,
+  ...
+}:
 
 let
   inherit (config.github-actions)
@@ -32,21 +37,64 @@ let
     (lib.filterAttrs (_: paths: paths != [ ]))
   ];
 
-  changes = lib.pipe (jobDerivedPaths // lib.filterAttrs (_: paths: paths != [ ]) extraPaths) [
-    # Jobs sharing a changesKey share one entry with their paths merged.
-    (lib.mapAttrsToList (
-      name: paths: { ${transformJobName (config.jobs.${name}.changesKey or name)} = paths; }
+  # One change group per variant with paths, keyed "<changesKey>-<variant>".
+  variantPaths = lib.pipe enabledJobs [
+    lib.attrValues
+    (lib.concatMap (
+      job:
+      lib.mapAttrsToList (variant: v: lib.nameValuePair "${job.changesKey}-${variant}" v.changes) (
+        lib.filterAttrs (_: v: v.changes != [ ]) job.variants
+      )
     ))
-    (lib.zipAttrsWith (
-      _: paths:
-      lib.pipe paths [
-        lib.flatten
-        lib.unique
-        (lib.concatStringsSep "|")
-      ]
-    ))
-    (lib.mapAttrsToList (name: paths: "${name}:${paths}"))
+    lib.listToAttrs
+    (
+      paths:
+      let
+        clashes = lib.filter (k: config.jobs ? ${k}) (lib.attrNames paths);
+      in
+      lib.throwIf (
+        clashes != [ ]
+      ) "variant change keys ${toString clashes} clash with job names; rename the job or variant" paths
+    )
   ];
+
+  variantGuard = "!matrix.changes-key || fromJSON(needs.changes.outputs.changes)[matrix.changes-key] == true";
+
+  # Matrix jobs: guard work steps by the variant's changes, render var refs.
+  renderVariants =
+    job: rendered:
+    let
+      hasVariantChanges = lib.any (v: v.changes != [ ]) (lib.attrValues job.variants);
+      guardStep =
+        step:
+        if (step.uses or null) == checkoutAction then
+          step
+        else
+          step // { "if" = "\${{ ${ci-lib.variants.andIf variantGuard step} }}"; };
+      names = ci-lib.variants.varNames job.variants;
+    in
+    lib.pipe rendered [
+      (r: r // lib.optionalAttrs (hasVariantChanges && r ? steps) { steps = map guardStep r.steps; })
+      (ci-lib.variants.substitute names (n: "\${{ matrix.${n} }}"))
+    ];
+
+  changes =
+    lib.pipe (jobDerivedPaths // variantPaths // lib.filterAttrs (_: paths: paths != [ ]) extraPaths)
+      [
+        # Jobs sharing a changesKey share one entry with their paths merged.
+        (lib.mapAttrsToList (
+          name: paths: { ${transformJobName (config.jobs.${name}.changesKey or name)} = paths; }
+        ))
+        (lib.zipAttrsWith (
+          _: paths:
+          lib.pipe paths [
+            lib.flatten
+            lib.unique
+            (lib.concatStringsSep "|")
+          ]
+        ))
+        (lib.mapAttrsToList (name: paths: "${name}:${paths}"))
+      ];
 
   resolveBranchKey = key: if key == "default" then config.github-actions.defaultBranch else key;
 
@@ -170,16 +218,18 @@ in
 
         (lib.mapAttrs' (name: job: {
           name = config.github-actions.transformJobName name;
-          value = builtins.removeAttrs job.github-actions (
-            [
-              "enable"
-              "conditions"
-            ]
-            ++ lib.optional (job.github-actions."if" == null) "if"
-            ++ lib.optionals (job.github-actions.uses or null != null) [
-              "runs-on"
-              "steps"
-            ]
+          value = renderVariants job (
+            builtins.removeAttrs job.github-actions (
+              [
+                "enable"
+                "conditions"
+              ]
+              ++ lib.optional (job.github-actions."if" == null) "if"
+              ++ lib.optionals (job.github-actions.uses or null != null) [
+                "runs-on"
+                "steps"
+              ]
+            )
           );
         }) enabledJobs)
 

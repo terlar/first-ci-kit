@@ -121,6 +121,35 @@ let
       };
     in
     inlinedProcesses // { ${parentJobName} = sentinel; };
+
+  # One process per variant, "<job>_<variant>", with its vars bound and set as
+  # env, plus a sentinel "<job>" that dependents wait on. Changes are ignored:
+  # process-compose has no change detection.
+  mkVariantProcesses =
+    name: job:
+    let
+      processes = lib.mapAttrs' (
+        variant: vars:
+        let
+          process = ci-lib.variants.bind vars (mkProcessConfig job);
+        in
+        lib.nameValuePair "${name}_${variant}" (
+          process
+          // {
+            environment = lib.mapAttrsToList (k: v: "${k}=${v}") vars ++ process.environment or [ ];
+          }
+        )
+      ) (ci-lib.variants.withVariant job.variants);
+    in
+    processes
+    // {
+      ${name} = {
+        command = ''echo "Job ${name} complete"'';
+        depends_on = lib.mapAttrs (_: _: {
+          condition = if job.runAlways then "process_completed" else "process_completed_successfully";
+        }) processes;
+      };
+    };
 in
 {
   config.process-compose.settings = {
@@ -130,7 +159,11 @@ in
     processes =
       lib.pipe enabledJobs [
         (lib.filterAttrs (_: job: job.pipelineCall == null))
-        (lib.mapAttrs (_: mkProcessConfig))
+        (lib.mapAttrsToList (
+          name: job:
+          if job.variants == { } then { ${name} = mkProcessConfig job; } else mkVariantProcesses name job
+        ))
+        lib.mergeAttrsList
       ]
       // lib.pipe pipelineCallJobs [
         (lib.filterAttrs (_: job: job.process-compose.enable))
