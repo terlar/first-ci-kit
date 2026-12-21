@@ -250,7 +250,7 @@ in
       uploadMatrix = [
         {
           DIR = [ "." ];
-          variant = [ "." ];
+          variant = [ "0" ];
         }
       ];
       upload = true;

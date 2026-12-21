@@ -154,6 +154,10 @@ in
 
     (lib.mkIf (config.variants != { }) {
       name = lib.mkDefault "${name} (\${{ matrix.variant }})";
+      # GitLab and process-compose export matrix vars as env; match that.
+      env = lib.genAttrs (ci-lib.variants.varNames config.variants) (
+        n: lib.mkDefault (ci-lib.variants.ref n)
+      );
       strategy = {
         fail-fast = lib.mkDefault false;
         matrix.include = lib.mapAttrsToList (

@@ -47,6 +47,15 @@ let
       )
     ))
     lib.listToAttrs
+    (
+      paths:
+      let
+        clashes = lib.filter (k: config.jobs ? ${k}) (lib.attrNames paths);
+      in
+      lib.throwIf (
+        clashes != [ ]
+      ) "variant change keys ${toString clashes} clash with job names; rename the job or variant" paths
+    )
   ];
 
   variantGuard = "!matrix.changes-key || fromJSON(needs.changes.outputs.changes)[matrix.changes-key] == true";

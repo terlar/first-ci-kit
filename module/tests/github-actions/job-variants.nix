@@ -209,4 +209,56 @@ in
       }).j.variables;
     expected.DIR = "\${dir}";
   };
+
+  test-variants-github-env = {
+    expr = (gh { jobs.j.variants.a.vars.dir = "a"; }).jobs.j.env;
+    expected = {
+      dir = "\${{ matrix.dir }}";
+      variant = "\${{ matrix.variant }}";
+    };
+  };
+
+  test-variants-rejects-unsafe-name = {
+    expr = (builtins.tryEval (gh { jobs.j.variants."a'b".vars.x = "a"; }).jobs.j.strategy).success;
+    expected = false;
+  };
+
+  test-variants-rejects-change-key-clash = {
+    expr =
+      (builtins.tryEval
+        (gh {
+          jobs.foo.variants.go.changes = [ "**/*.go" ];
+          jobs.foo-go.commands = [ "x" ];
+        }).jobs.changes.steps
+      ).success;
+    expected = false;
+  };
+
+  test-variants-factory-rejects-duplicate-names = {
+    expr =
+      (builtins.tryEval
+        (gh {
+          jobFactories.dup = {
+            mode = "matrix";
+            variantArgs.name = "n";
+            fn =
+              { x, ... }:
+              {
+                jobs."j-${x}".commands = [ "run ${x}" ];
+              };
+            applications = [
+              {
+                n = "same";
+                x = "a";
+              }
+              {
+                n = "same";
+                x = "b";
+              }
+            ];
+          };
+        }).jobs.dup.strategy
+      ).success;
+    expected = false;
+  };
 }

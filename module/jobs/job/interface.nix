@@ -322,10 +322,18 @@ in
         let
           names = lib.unique (lib.concatMap (v: lib.attrNames v.vars) (lib.attrValues variants));
           invalid = lib.filter (n: n == "variant" || builtins.match "[A-Za-z_][A-Za-z0-9_]*" n == null) names;
+          # Names end up in GitHub expressions, process names and change keys.
+          invalidVariants = lib.filter (n: builtins.match "[A-Za-z0-9_.-]+" n == null) (
+            lib.attrNames variants
+          );
         in
         lib.throwIf (invalid != [ ])
           "job ${name}: invalid variant var names ${toString invalid} (need shell names, `variant` is reserved)"
-          variants;
+          (
+            lib.throwIf (invalidVariants != [ ])
+              "job ${name}: invalid variant names ${toString invalidVariants} (allowed: A-Z a-z 0-9 _ . -)"
+              variants
+          );
       description = ''
         Render this job as a matrix: one run per variant. Reference a
         variable in any job string with `ci-lib.variants.ref "<name>"`;
