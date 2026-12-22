@@ -108,7 +108,13 @@ in
 
         jobs.e2e = {
           profile = "e2e";
-          github-actions.steps = lib.mkOrder 900 [ { uses = actions.install-nix; } ];
+          github-actions.steps = lib.mkOrder 900 [
+            { uses = actions.install-nix; }
+            {
+              uses = actions.cachix;
+              "with".name = "terlar";
+            }
+          ];
           github-actions = {
             name = "e2e (\${{ matrix.platform }})";
             # Fork PRs get no secrets.
