@@ -178,4 +178,20 @@ in
       pushRules = lib.concatMap (r: r.pushRules) results;
       onDemandRules = lib.concatMap (r: r.onDemandRules) results;
     };
+
+  # The given input names that no `$[[ inputs.<name> ]]` placeholder in `settings`
+  # references. Used to catch a rules input that the child template ignores.
+  unreferencedInputs =
+    names: settings:
+    let
+      text = builtins.toJSON settings;
+      referenced =
+        name:
+        lib.any (suffix: lib.hasInfix "inputs.${name}${suffix}" text) [
+          " ]]"
+          "]]"
+          " |"
+        ];
+    in
+    lib.filter (name: !referenced name) names;
 }
