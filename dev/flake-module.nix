@@ -60,6 +60,8 @@
           files = "^module/.*\\.nix$";
         };
 
+        first-ci-kit-profile-registry.enable = true;
+
         first-ci-kit-gen-github-actions = {
           enable = true;
           files = "^dev/(flake-module|ci)\\.nix$";
