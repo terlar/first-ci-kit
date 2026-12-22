@@ -26,6 +26,9 @@ source "$E2E/lib.sh"
 # Public hosts, whatever the default gh/glab context is (e.g. a corporate host).
 export GH_HOST=github.com GITLAB_HOST=gitlab.com
 
+# gh prints "use gh event listen" hints when it detects an AI agent environment.
+unset AGENT AI_AGENT OPENCODE
+
 POLL=${POLL:-10}
 WAIT_TIMEOUT=${WAIT_TIMEOUT:-1800}
 
