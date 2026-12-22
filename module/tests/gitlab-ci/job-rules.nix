@@ -222,7 +222,7 @@
         {
           "if" = "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH";
           changes = {
-            paths = [ "services/svc/**" ];
+            paths = [ "services/svc/**/*" ];
             compare_to = "$CI_DEFAULT_BRANCH";
           };
         }
@@ -231,7 +231,7 @@
         {
           "if" = "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH";
           changes = {
-            paths = [ "services/svc/**" ];
+            paths = [ "services/svc/**/*" ];
             compare_to = "$CI_DEFAULT_BRANCH";
           };
         }
@@ -274,13 +274,13 @@
         {
           "if" = "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH";
           changes = {
-            paths = [ "services/svc/**" ];
+            paths = [ "services/svc/**/*" ];
             compare_to = "$CI_DEFAULT_BRANCH";
           };
         }
         {
           "if" = "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH";
-          changes.paths = [ "services/svc/**" ];
+          changes.paths = [ "services/svc/**/*" ];
         }
       ];
       post-deploy-test.rules = [
@@ -288,8 +288,8 @@
           "if" = "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH";
           changes = {
             paths = [
-              "ci/tests/**"
-              "services/svc/**"
+              "ci/tests/**/*"
+              "services/svc/**/*"
             ];
             compare_to = "$CI_DEFAULT_BRANCH";
           };
@@ -297,8 +297,8 @@
         {
           "if" = "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH";
           changes.paths = [
-            "ci/tests/**"
-            "services/svc/**"
+            "ci/tests/**/*"
+            "services/svc/**/*"
           ];
         }
       ];
