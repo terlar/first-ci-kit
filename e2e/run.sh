@@ -81,7 +81,8 @@ sandbox_push() { # platform git-push-args...
 # ---- GitHub ----
 
 github_open_pr() { # branch title body
-	gh pr create -R "$(repo_for github)" --head "$1" --base main --title "$2" --body "$3" >/dev/null 2>&1
+	local out
+	out=$(gh pr create -R "$(repo_for github)" --head "$1" --base main --title "$2" --body "$3" 2>&1) || { echo "$out" >&2; return 1; }
 }
 
 github_find_run() { # sha -> run id or empty
@@ -115,8 +116,9 @@ github_delete_branch() { gh api -X DELETE "repos/$(repo_for github)/git/refs/hea
 gitlab_project() { local p; p=$(repo_for gitlab); echo "${p//\//%2F}"; }
 
 gitlab_open_mr() { # branch title body
-	glab api -X POST "projects/$(gitlab_project)/merge_requests" \
-		-f source_branch="$1" -f target_branch=main -f title="$2" -f description="$3" >/dev/null
+	local out
+	out=$(glab api -X POST "projects/$(gitlab_project)/merge_requests" \
+		-f source_branch="$1" -f target_branch=main -f title="$2" -f description="$3" 2>&1) || { echo "$out" >&2; return 1; }
 }
 
 gitlab_find_run() { # sha -> pipeline id or empty
@@ -187,12 +189,22 @@ cmd_prepare() {
 	git -C "$WORK" -c commit.gpgsign=false -c user.name=e2e -c user.email=e2e@example.invalid commit -qm "e2e fixture"
 }
 
-cmd_push_main() {
-	local platform
-	for platform in github gitlab; do
+cmd_push_main() { # [platform...], default both
+	local platform platforms=("$@")
+	[ ${#platforms[@]} -gt 0 ] || platforms=(github gitlab)
+	for platform in "${platforms[@]}"; do
 		ensure_remote "$platform"
 		sandbox_push "$platform" --force HEAD:refs/heads/main
 	done
+}
+
+# PRs/MRs need the sandbox main to share history with the scenario commits, so
+# reset it once per platform per invocation.
+BASE_PUSHED=" "
+ensure_base() {
+	case "$BASE_PUSHED" in *" $1 "*) return ;; esac
+	cmd_push_main "$1"
+	BASE_PUSHED="$BASE_PUSHED$1 "
 }
 
 run_scenario() { # scenario platform
@@ -222,10 +234,11 @@ run_scenario() { # scenario platform
 	echo "== $name [$platform] $desc"
 	case "$event" in
 	push)
-		cmd_push_main
+		cmd_push_main "$platform"
 		sandbox_push "$platform" "$sha:refs/heads/main"
 		;;
 	pr)
+		ensure_base "$platform"
 		sandbox_push "$platform" "$sha:refs/heads/$branch"
 		if [ "$platform" = github ]; then github_open_pr "$branch" "$name" "$desc"; else gitlab_open_mr "$branch" "$name" "$desc"; fi
 		;;
