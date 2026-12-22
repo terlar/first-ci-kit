@@ -46,6 +46,8 @@ in
       default = {
         github-actions = {
           defaultRunsOn = "ubuntu-latest";
+          stepBlocks.mode = "native";
+          changes.mode = "native";
           checkoutAction = actions.checkout;
           settings = {
             name = "CI";
@@ -76,6 +78,8 @@ in
       e2e = {
         github-actions = {
           defaultRunsOn = "ubuntu-latest";
+          stepBlocks.mode = "native";
+          changes.mode = "native";
           checkoutAction = actions.checkout;
           settings = {
             name = "e2e";

@@ -65,10 +65,6 @@
         first-ci-kit-gen-github-actions = {
           enable = true;
           files = "^dev/(flake-module|ci)\\.nix$";
-          settings.pipelines = {
-            default = ".github/workflows/ci.yml";
-            e2e = ".github/workflows/e2e.yml";
-          };
         };
       };
 

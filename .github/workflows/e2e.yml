@@ -16,30 +16,9 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
       - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
       - name: Enter profile e2e
-        run: |-
-          PROFILE_REGISTRY=profile-registry.json
-          PROFILE_SYSTEM=x86_64-linux
-          profile_path() {
-          	[[ -f $PROFILE_REGISTRY ]] || return 0
-          	[[ $(nix eval --raw --impure --expr builtins.currentSystem) == "$PROFILE_SYSTEM" ]] || return 0
-          	# shellcheck disable=SC2016 # ${...} is Nix interpolation
-          	REGISTRY="$PWD/$PROFILE_REGISTRY" PROFILE="profile-$1" nix eval --raw --impure --expr \
-          		'(builtins.fromJSON (builtins.readFile (builtins.getEnv "REGISTRY"))).${builtins.getEnv "PROFILE"} or ""'
-          }
-          profile_enter() {
-          	local name=$1 path
-          	path=$(profile_path "$name") || path=""
-          	if [[ -z $path ]] || ! nix-store --no-gc-warning --realise "$path" >/dev/null 2>&1; then
-          		echo "profile-$name not found in nix cache, evaluating flake" >&2
-          		path=$(nix build --no-link --print-out-paths ".#profile-$name") || return 1
-          	fi
-          	if [[ -n ${GITHUB_PATH:-} ]]; then
-          		echo "$path/bin" >>"$GITHUB_PATH"
-          	else
-          		export PATH="$path/bin:$PATH"
-          	fi
-          }
-          profile_enter e2e
+        uses: ./.github/actions/profile-enter
+        with:
+          profile: e2e
       - run: e2e/selftest.sh
       - run: e2e/run.sh all ${{ matrix.platform }}
     strategy:
