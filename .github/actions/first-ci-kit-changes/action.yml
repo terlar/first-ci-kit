@@ -1,0 +1,131 @@
+description: Detect which first-ci-kit change groups have changed paths.
+inputs:
+  force-run-all:
+    default: ""
+    description: Mark every group changed when `true`.
+    required: false
+  on-demand-base-ref:
+    default: ""
+    description: Branch to diff against on workflow_dispatch and schedule events.
+    required: false
+  paths:
+    description: Newline-separated `<group>:<glob>|<glob>` entries.
+    required: true
+name: first-ci-kit-changes
+outputs:
+  changes:
+    description: JSON object of group name to changed boolean.
+    value: ${{ steps.diff.outputs.changes }}
+runs:
+  steps:
+    - env:
+        DIFF_PATHS: ${{ inputs.paths }}
+        FORCE_RUN_ALL: ${{ inputs.force-run-all }}
+        GITHUB_EVENT_AFTER: ${{ github.event.after }}
+        GITHUB_EVENT_BEFORE: ${{ github.event.before }}
+        ON_DEMAND_BASE_REF: ${{ inputs.on-demand-base-ref }}
+      id: diff
+      run: |
+        # Convert a changes.paths glob to an ERE (unanchored).
+        # Use placeholders for ** patterns first, then convert *, then restore
+        # placeholders — this prevents the * in ERE replacements (e.g. .*)
+        # from being incorrectly re-converted by the s|\*|[^/]*| step.
+        #   /**/   →  /(.*/)?   (zero or more intermediate directories)
+        #   /**    →  (/.*)?    (optional slash + anything, at end)
+        #   **/    →  (.*/)?    (zero or more leading directories)
+        #   **     →  .*        (any characters including slashes)
+        #   *      →  [^/]*     (any characters within a single path component)
+        #   .      →  \.        (literal dot)
+        glob_to_regex() {
+        	printf '%s' "$1" |
+        		sed \
+        			-e 's/\./\\./g' \
+        			-e 's|/\*\*/|__DIRANY__|g' \
+        			-e 's|/\*\*|__SLASHANY__|g' \
+        			-e 's|\*\*/|__ANYSLASH__|g' \
+        			-e 's|\*\*|__ANYANY__|g' \
+        			-e 's|\*|[^/]*|g' \
+        			-e 's|__DIRANY__|/(.*/)?|g' \
+        			-e 's|__SLASHANY__|(/.*)?|g' \
+        			-e 's|__ANYSLASH__|(.*/)?|g' \
+        			-e 's|__ANYANY__|.*|g'
+        }
+        case "$GITHUB_EVENT_NAME" in
+        push)
+        	first_commit="$GITHUB_EVENT_BEFORE"
+        	last_commit="$GITHUB_EVENT_AFTER"
+        	git fetch origin "$first_commit"
+        	;;
+        pull_request)
+        	first_commit="origin/$GITHUB_BASE_REF"
+        	last_commit="origin/$GITHUB_HEAD_REF"
+        	git fetch origin "$GITHUB_BASE_REF" "$GITHUB_HEAD_REF"
+        	;;
+        workflow_dispatch)
+        	if [[ "${FORCE_RUN_ALL:-}" == "true" ]]; then
+        		change_lines=()
+        		for p in $DIFF_PATHS; do
+        			group="${p%:*}"
+        			change_lines+=("\"$group\":true")
+        		done
+        		change_object_body="$(printf '%s\n' "${change_lines[@]}" | paste -sd,)"
+        		echo "changes={$change_object_body}" >>"$GITHUB_OUTPUT"
+        		echo "## All jobs affected (change detection skipped)" >>"$GITHUB_STEP_SUMMARY"
+        		exit 0
+        	fi
+        	if [[ -z "${ON_DEMAND_BASE_REF:-}" ]]; then
+        		echo "::error::workflow_dispatch without force_run_all requires triggers.onDemand configured on at least one job branch (ON_DEMAND_BASE_REF is unset)" >&2
+        		exit 1
+        	fi
+        	git fetch origin "$ON_DEMAND_BASE_REF"
+        	first_commit="origin/$ON_DEMAND_BASE_REF"
+        	last_commit="HEAD"
+        	;;
+        schedule)
+        	if [[ -z "${ON_DEMAND_BASE_REF:-}" ]]; then
+        		echo "::error::schedule events require triggers.onDemand configured on at least one job branch (ON_DEMAND_BASE_REF is unset)" >&2
+        		exit 1
+        	fi
+        	git fetch origin "$ON_DEMAND_BASE_REF"
+        	first_commit="origin/$ON_DEMAND_BASE_REF"
+        	last_commit="HEAD"
+        	;;
+        esac
+
+        files=$(git diff --name-only --diff-filter=d "${first_commit}...${last_commit}")
+        change_lines=()
+        for p in $DIFF_PATHS; do
+        	group="${p%:*}"
+        	pattern="${p##*:}"
+        	regex=$(glob_to_regex "$pattern")
+        	if echo "$files" | grep -qE "^(${regex})$"; then
+        		change_lines+=("\"$group\":true")
+        	else
+        		change_lines+=("\"$group\":false")
+        	fi
+        done
+
+        change_object_body="$(printf '%s\n' "${change_lines[@]}" | paste -sd,)"
+        echo "changes={$change_object_body}" >>"$GITHUB_OUTPUT"
+
+        affected_jobs=()
+        for line in "${change_lines[@]}"; do
+        	if [[ "$line" == *":true"* ]]; then
+        		affected_jobs+=("${line//\"/}")
+        		affected_jobs[-1]="${affected_jobs[-1]%:*}"
+        	fi
+        done
+
+        if [[ ${#affected_jobs[@]} -gt 0 ]]; then
+        	echo "Affected jobs (${#affected_jobs[@]}):"
+        	printf '  %s\n' "${affected_jobs[@]}"
+        	{
+        		echo "## Affected jobs (${#affected_jobs[@]})"
+        		printf -- '- %s\n' "${affected_jobs[@]}"
+        	} >>"$GITHUB_STEP_SUMMARY"
+        else
+        	echo "No affected jobs."
+        	echo "## No affected jobs" >>"$GITHUB_STEP_SUMMARY"
+        fi
+      shell: bash
+  using: composite

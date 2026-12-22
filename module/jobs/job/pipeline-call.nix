@@ -103,6 +103,11 @@ in
           all GitLab CI rules (MR + push) from the job's `branches` config and
           passes them as that input to the child pipeline. The computed value
           is merged after `extraInputs`.
+
+          The child pipeline must use the input, for example
+          `jobs.plan.gitlab-ci.rules = "$[[ inputs.rules ]]"`. An evaluation
+          warning is emitted when no job in the child references it, because
+          its jobs would then run on every pipeline.
         '';
       };
 

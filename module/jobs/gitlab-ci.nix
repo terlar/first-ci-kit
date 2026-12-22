@@ -86,6 +86,14 @@ let
         // lib.optionalAttrs (gl.pushRulesInput != null) { ${gl.pushRulesInput} = pushRules; }
         // computedNeedsInputs;
 
+      # A rules input the child template never references silently disables
+      # change detection: its jobs run on every pipeline.
+      unusedRulesInputs = ci-lib.gitlab-ci.unreferencedInputs (lib.filter (x: x != null) [
+        gl.rulesInput
+        gl.allRulesInput
+        gl.pushRulesInput
+      ]) (childPipeline.gitlab-ci.settings or { });
+
       mergeDefaults =
         defs:
         lib.pipe defs [
@@ -94,7 +102,9 @@ let
           (lib.filterAttrs (_: v: v != null))
         ];
     in
-    providedInputs
+    lib.warnIf (unusedRulesInputs != [ ])
+      "pipelineCall '${pc.pipeline}': rules input(s) ${lib.concatStringsSep ", " unusedRulesInputs} are not referenced by any job in the child pipeline (use `gitlab-ci.rules = \"$[[ inputs.<name> ]]\"`); its jobs will run on every pipeline"
+      providedInputs
     // mergeDefaults (childPipeline.inputs or { })
     // mergeDefaults (childPipeline.gitlab-ci.inputs or { });
 

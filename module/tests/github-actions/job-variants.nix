@@ -172,7 +172,7 @@ in
       changes = [
         "**/*.go"
         ".github/workflows/codeql.yml"
-        ".github/**"
+        ".github/**/*"
       ];
     };
   };

@@ -573,13 +573,13 @@ in
             {
               "if" = "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == $CI_DEFAULT_BRANCH";
               changes = {
-                paths = [ "stacks/app/api/dev/**" ];
+                paths = [ "stacks/app/api/dev/**/*" ];
                 compare_to = "$CI_DEFAULT_BRANCH";
               };
             }
             {
               "if" = "$CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH";
-              changes.paths = [ "stacks/app/api/dev/**" ];
+              changes.paths = [ "stacks/app/api/dev/**/*" ];
             }
           ];
         }

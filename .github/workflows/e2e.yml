@@ -1,0 +1,47 @@
+concurrency:
+  cancel-in-progress: false
+  group: e2e
+jobs:
+  e2e:
+    env:
+      E2E_GITHUB_TOKEN: ${{ secrets.E2E_GITHUB_TOKEN }}
+      E2E_GITLAB_TOKEN: ${{ secrets.E2E_GITLAB_TOKEN }}
+      SANDBOX_GITHUB: terlar/first-ci-kit-e2e
+      SANDBOX_GITLAB: terlar/first-ci-kit-e2e
+    environment: e2e
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    name: e2e (${{ matrix.platform }})
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d
+        with:
+          name: terlar
+      - name: Enter profile e2e
+        uses: ./.github/actions/profile-enter
+        with:
+          profile: e2e
+      - run: e2e/selftest.sh
+      - run: e2e/run.sh all ${{ matrix.platform }}
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - github
+          - gitlab
+    timeout-minutes: 60
+name: e2e
+"on":
+  pull_request:
+    branches:
+      - main
+    paths:
+      - module/**
+      - packages/**
+      - extra/**
+      - flake.nix
+      - flake-module.nix
+      - e2e/**
+      - .github/workflows/e2e.yml
+  workflow_dispatch: {}

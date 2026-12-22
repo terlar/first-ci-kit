@@ -1,6 +1,17 @@
 { lib }:
 
 let
+  # GitLab `rules:changes:paths` globs: a trailing `**` only matches one level
+  # (like `*`), so `dir/**` would miss nested files. `dir/**/*` is recursive.
+  toGitlabChangesPath =
+    path:
+    if path == "**" then
+      "**/*"
+    else if lib.hasSuffix "/**" path then
+      "${path}/*"
+    else
+      path;
+
   # Resolve a branch name, mapping the special "default" name to the GitLab
   # predefined variable $CI_DEFAULT_BRANCH.
   resolveBranchName = name: if name == "default" then "$CI_DEFAULT_BRANCH" else name;
@@ -71,6 +82,7 @@ in
     resolveBranchName
     mkBranchRef
     mkSubstituteContext
+    toGitlabChangesPath
     ;
 
   # augmentBranchesWithTriggers: merge changed-path rules from trigger jobs
@@ -134,12 +146,12 @@ in
           branchVal = resolveBranchName name;
           changesWithCmp = lib.optionalAttrs (cfg.changes.paths != [ ]) {
             changes = {
-              inherit (cfg.changes) paths;
+              paths = map toGitlabChangesPath cfg.changes.paths;
               compare_to = branchVal;
             };
           };
           changesNoCmp = lib.optionalAttrs (cfg.changes.paths != [ ]) {
-            changes.paths = cfg.changes.paths;
+            changes.paths = map toGitlabChangesPath cfg.changes.paths;
           };
           mrRule = lib.mergeAttrsList [
             { "if" = "$CI_MERGE_REQUEST_TARGET_BRANCH_NAME == ${branchRef}"; }
@@ -178,4 +190,20 @@ in
       pushRules = lib.concatMap (r: r.pushRules) results;
       onDemandRules = lib.concatMap (r: r.onDemandRules) results;
     };
+
+  # The given input names that no `$[[ inputs.<name> ]]` placeholder in `settings`
+  # references. Used to catch a rules input that the child template ignores.
+  unreferencedInputs =
+    names: settings:
+    let
+      text = builtins.toJSON settings;
+      referenced =
+        name:
+        lib.any (suffix: lib.hasInfix "inputs.${name}${suffix}" text) [
+          " ]]"
+          "]]"
+          " |"
+        ];
+    in
+    lib.filter (name: !referenced name) names;
 }

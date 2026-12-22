@@ -1,4 +1,17 @@
 jobs:
+  changes:
+    outputs:
+      changes: ${{ steps.diff.outputs.changes }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+      - id: diff
+        uses: ./.github/actions/first-ci-kit-changes
+        with:
+          force-run-all: ${{ inputs.force_run_all }}
+          paths: warm-profile-cache:profile-registry.json
   check:
     runs-on: ubuntu-latest
     steps:
@@ -14,6 +27,26 @@ jobs:
           useDaemon: true
       - run: nix eval .#tests.first-ci-kit
       - run: nix flake check
+  warm-profile-cache:
+    if: ${{ fromJSON(needs.changes.outputs.changes)['warm-profile-cache'] == true }}
+    needs:
+      - changes
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
+        with:
+          extra_nix_config: |
+            max-jobs = auto
+      - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d
+        with:
+          authToken: ${{ secrets.CACHIX_AUTH_TOKEN }}
+          name: terlar
+          useDaemon: true
+      - name: Cache profile e2e
+        uses: ./.github/actions/profile-cache
+        with:
+          profile: e2e
 name: CI
 "on":
   pull_request:
@@ -22,3 +55,9 @@ name: CI
   push:
     branches:
       - main
+  workflow_dispatch:
+    inputs:
+      force_run_all:
+        default: false
+        description: Skip change detection and run all jobs
+        type: boolean
