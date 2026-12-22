@@ -56,5 +56,64 @@ in
         };
       };
     };
+    e2e = {
+      github-actions = {
+        defaultRunsOn = "ubuntu-latest";
+        checkoutAction = actions.checkout;
+        settings = {
+          name = "e2e";
+          on = {
+            pull_request = {
+              branches = [ "main" ];
+              paths = [
+                "module/**"
+                "packages/**"
+                "extra/**"
+                "flake.nix"
+                "flake-module.nix"
+                "e2e/**"
+                ".github/workflows/e2e.yml"
+              ];
+            };
+            workflow_dispatch = { };
+          };
+          # The sandbox repos are shared, so only one run at a time.
+          concurrency = {
+            group = "e2e";
+            cancel-in-progress = false;
+          };
+        };
+      };
+
+      jobs.e2e = {
+        github-actions = {
+          name = "e2e (\${{ matrix.platform }})";
+          # Fork PRs get no secrets.
+          "if" =
+            "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository";
+          environment = "e2e";
+          timeout-minutes = 60;
+          strategy = {
+            fail-fast = false;
+            matrix.platform = [
+              "github"
+              "gitlab"
+            ];
+          };
+          env = {
+            SANDBOX_GITHUB = "terlar/first-ci-kit-e2e";
+            SANDBOX_GITLAB = "terlar/first-ci-kit-e2e";
+            E2E_GITLAB_TOKEN = "\${{ secrets.E2E_GITLAB_TOKEN }}";
+            E2E_GITHUB_TOKEN = "\${{ secrets.E2E_GITHUB_TOKEN }}";
+          };
+          steps = [ { uses = actions.install-nix; } ];
+        };
+
+        commands = [
+          "e2e/selftest.sh"
+          "nix shell nixpkgs#glab -c e2e/run.sh all \${{ matrix.platform }}"
+        ];
+      };
+    };
   };
 }
