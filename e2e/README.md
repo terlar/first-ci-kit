@@ -56,7 +56,7 @@ An empty `expect=()` means "no pipeline should appear".
 
 ## Running locally
 
-Needs `gh`, `glab`, `jaq`, `git`, `nix`, logged in to github.com and gitlab.com
+Needs `gh`, `glab`, `jaq` or `jq`, `git`, `nix`, logged in to github.com and gitlab.com
 (the driver pins `GH_HOST`/`GITLAB_HOST`, and pushes over https with those
 logins). The `gh` token needs the `workflow` scope.
 

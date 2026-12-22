@@ -26,10 +26,11 @@ source "$E2E/lib.sh"
 # Public hosts, whatever the default gh/glab context is (e.g. a corporate host).
 export GH_HOST=github.com GITLAB_HOST=gitlab.com
 
-POLL=${POLL:-20}
+POLL=${POLL:-10}
 WAIT_TIMEOUT=${WAIT_TIMEOUT:-1800}
 
 die() { echo "error: $*" >&2; exit 2; }
+JQ=$(command -v jaq || command -v jq) || die "need jaq or jq"
 
 # Append a harmless, unique line so the file differs (creates it if missing).
 bump() {
@@ -123,13 +124,13 @@ gitlab_open_mr() { # branch title body
 
 gitlab_find_run() { # sha -> pipeline id or empty
 	glab api "projects/$(gitlab_project)/pipelines?sha=$1&order_by=id&sort=desc&per_page=1" |
-		jaq -r '.[0].id // empty'
+		"$JQ" -r '.[0].id // empty'
 }
 
 gitlab_wait_done() { # pipeline id
 	local s deadline=$((SECONDS + WAIT_TIMEOUT))
 	while :; do
-		s=$(glab api "projects/$(gitlab_project)/pipelines/$1" | jaq -r .status)
+		s=$(glab api "projects/$(gitlab_project)/pipelines/$1" | "$JQ" -r .status)
 		[ $SECONDS -lt $deadline ] || die "timed out waiting for pipeline $1"
 		case "$s" in created | waiting_for_resource | preparing | pending | running) sleep "$POLL" ;; *) return 0 ;; esac
 	done
@@ -137,7 +138,7 @@ gitlab_wait_done() { # pipeline id
 
 gitlab_results() { # pipeline id
 	glab api --paginate "projects/$(gitlab_project)/pipelines/$1/jobs?per_page=100" |
-		jaq -r '.[] | [.id, .name, .status] | @tsv' |
+		"$JQ" -r '.[] | [.id, .name, .status] | @tsv' |
 		while IFS=$'\t' read -r id name status; do
 			case "$status" in success) r=success ;; failed) r=failure ;; *) r=skipped ;; esac
 			if [ "$r" = success ] && [[ "$name" == checks:* ]] &&
@@ -218,7 +219,7 @@ run_scenario() { # scenario platform
 	# shellcheck disable=SC1090
 	source "$file"
 
-	RUN_ID="$(date +%s)-$RANDOM"
+	RUN_ID="$(date +%s)-$BASHPID-$RANDOM"
 	local work branch sha results id rc=0
 	work=$(mktemp -d)
 	git worktree add -q --detach "$work" HEAD
@@ -267,11 +268,30 @@ run_scenario() { # scenario platform
 	return $rc
 }
 
+# Scenarios that only touch their own branch/PR run concurrently; those that
+# push sandbox main (event=push) run alone afterwards.
 cmd_all() {
-	local platforms=${1:-"github gitlab"} failed=0 s p
-	for s in $E2E/scenarios/*.sh; do
+	local platforms=${1:-"github gitlab"} failed=0 s p n i out pids=() names=()
+	out=$(mktemp -d)
+	for p in $platforms; do ensure_base "$p"; done
+	for s in "$E2E"/scenarios/*.sh; do
+		n=$(basename "$s" .sh)
+		[ "$(source "$s"; echo "$event")" != push ] || continue
 		for p in $platforms; do
-			run_scenario "$(basename "$s" .sh)" "$p" || failed=$((failed + 1))
+			run_scenario "$n" "$p" >"$out/$n-$p.log" 2>&1 &
+			pids+=($!)
+			names+=("$n-$p")
+		done
+	done
+	for i in "${!pids[@]}"; do
+		wait "${pids[$i]}" || failed=$((failed + 1))
+		cat "$out/${names[$i]}.log"
+	done
+	for s in "$E2E"/scenarios/*.sh; do
+		n=$(basename "$s" .sh)
+		[ "$(source "$s"; echo "$event")" = push ] || continue
+		for p in $platforms; do
+			run_scenario "$n" "$p" || failed=$((failed + 1))
 		done
 	done
 	echo "failed: $failed"
