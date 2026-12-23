@@ -85,6 +85,21 @@ let
   ];
 in
 {
+  imports = [
+    (lib.mkRenamedOptionModule
+      [ "github-actions" "checkoutAction" ]
+      [ "github-actions" "actionRegistry" "checkout" ]
+    )
+    (lib.mkRenamedOptionModule
+      [ "github-actions" "uploadArtifactAction" ]
+      [ "github-actions" "actionRegistry" "upload-artifact" ]
+    )
+    (lib.mkRenamedOptionModule
+      [ "github-actions" "downloadArtifactAction" ]
+      [ "github-actions" "actionRegistry" "download-artifact" ]
+    )
+  ];
+
   options.github-actions = {
     generate = lib.mkOption {
       type = types.bool;
@@ -140,25 +155,32 @@ in
       description = "A function to transform job names";
     };
 
-    checkoutAction = lib.mkOption {
-      type = types.str;
-      default = "actions/checkout@v7";
-      description = "The default checkout action to use for jobs";
-      example = "actions/checkout@v5";
-    };
+    actionRegistry = lib.mkOption {
+      type = types.attrsOf types.str;
+      default = { };
+      defaultText = lib.literalExpression ''
+        {
+          checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; # v7
+          upload-artifact = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"; # v7
+          download-artifact = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"; # v8
+        }
+      '';
+      description = ''
+        Pinned action references (`owner/repo@ref`), keyed by name, for use
+        as `uses = config.github-actions.actionRegistry.<name>`. Pin to a
+        commit SHA with a trailing version comment (`"owner/repo@<sha>"; # vX`)
+        to let Renovate keep it current.
 
-    uploadArtifactAction = lib.mkOption {
-      type = types.str;
-      default = "actions/upload-artifact@v7";
-      description = "The upload-artifact action to use for artifact upload steps";
-      example = "actions/upload-artifact@v3";
-    };
-
-    downloadArtifactAction = lib.mkOption {
-      type = types.str;
-      default = "actions/download-artifact@v8";
-      description = "The download-artifact action to use for artifact download steps";
-      example = "actions/download-artifact@v3";
+        `checkout`, `upload-artifact` and `download-artifact` are used by the
+        generated checkout and artifact steps. Setting one keeps the other
+        defaults.
+      '';
+      example = lib.literalExpression ''
+        {
+          checkout = "actions/checkout@<sha>"; # v7
+          github-script = "actions/github-script@<sha>"; # v9
+        }
+      '';
     };
 
     defaultBranch = lib.mkOption {
@@ -355,7 +377,7 @@ in
       description = "Package of the workflow.yml";
     };
 
-    actions = lib.mkOption {
+    compositeActions = lib.mkOption {
       internal = true;
       type = types.attrsOf types.attrs;
       default = { };
@@ -367,14 +389,21 @@ in
       type = types.attrsOf types.package;
       default = lib.mapAttrs (
         _: a: builtins.toFile "action.yml" (builtins.toJSON a)
-      ) config.github-actions.actions;
+      ) config.github-actions.compositeActions;
       description = "Package per generated composite action.yml.";
     };
   };
 
   config = lib.mkMerge [
+    {
+      github-actions.actionRegistry = lib.mapAttrs (_: lib.mkDefault) {
+        checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; # v7
+        upload-artifact = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"; # v7
+        download-artifact = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"; # v8
+      };
+    }
     (lib.mkIf (config.github-actions.stepBlocks.mode == "native") {
-      github-actions.actions = lib.genAttrs usedStepBlockNames (
+      github-actions.compositeActions = lib.genAttrs usedStepBlockNames (
         ci-lib.stepBlocks.toGithubAction { blocks = config.stepBlocks; }
       );
     })

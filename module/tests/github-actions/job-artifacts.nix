@@ -90,7 +90,7 @@
     expr = test-lib.eval-github-actions {
       github-actions = {
         defaultRunsOn = "ubuntu-latest";
-        uploadArtifactAction = "actions/upload-artifact@v3";
+        actionRegistry.upload-artifact = "actions/upload-artifact@v3";
       };
       jobs.plan = {
         commands = [ "tf-plan svc dev" ];
@@ -122,7 +122,7 @@
     expr = test-lib.eval-github-actions {
       github-actions = {
         defaultRunsOn = "ubuntu-latest";
-        downloadArtifactAction = "actions/download-artifact@v3";
+        actionRegistry.download-artifact = "actions/download-artifact@v3";
       };
       jobs.deploy = {
         commands = [ "tf-deploy svc dev" ];

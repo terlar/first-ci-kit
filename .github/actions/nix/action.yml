@@ -1,0 +1,19 @@
+description: Install Nix with the terlar binary cache
+inputs:
+  authToken:
+    default: ""
+    description: Cachix auth token; empty for read-only
+    required: false
+name: nix
+runs:
+  steps:
+    - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c
+      with:
+        extra_nix_config: |
+          max-jobs = auto
+    - uses: cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d
+      with:
+        authToken: ${{ inputs.authToken }}
+        name: terlar
+        useDaemon: true
+  using: composite

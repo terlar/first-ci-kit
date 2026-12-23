@@ -48,7 +48,18 @@ let
       modules:
       let
         eval = lib.evalModules {
-          modules = [ ./.. ] ++ (lib.toList modules);
+          modules = [
+            ./..
+            # Stable refs so expectations don't churn when Renovate bumps the pinned defaults.
+            {
+              github-actions.actionRegistry = lib.mapAttrs (_: lib.mkOverride 900) {
+                checkout = "actions/checkout@v7";
+                upload-artifact = "actions/upload-artifact@v7";
+                download-artifact = "actions/download-artifact@v8";
+              };
+            }
+          ]
+          ++ (lib.toList modules);
         };
       in
       eval.config;

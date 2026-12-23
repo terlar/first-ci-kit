@@ -17,7 +17,7 @@ in
       (test-lib.evalConfig {
         stepBlocks.greet = greetBlock;
         jobs.build.steps = [ { block = "greet"; } ];
-      }).github-actions.actions;
+      }).github-actions.compositeActions;
     expected = { };
   };
 
@@ -27,7 +27,7 @@ in
         github-actions.stepBlocks.mode = "native";
         stepBlocks.greet = greetBlock;
         jobs.build.steps = [ { block = "greet"; } ];
-      }).github-actions.actions;
+      }).github-actions.compositeActions;
     expected = {
       greet = {
         name = "greet";
@@ -60,7 +60,7 @@ in
               outer = outerBlock;
             };
             jobs.build.steps = [ { block = "outer"; } ];
-          }).github-actions.actions;
+          }).github-actions.compositeActions;
       in
       {
         hasGreet = actions ? greet;
@@ -92,7 +92,7 @@ in
           unused.steps = _: [ { run = "echo unused"; } ];
         };
         jobs.build.steps = [ { block = "greet"; } ];
-      }).github-actions.actions
+      }).github-actions.compositeActions
         ? unused;
     expected = false;
   };
@@ -106,7 +106,7 @@ in
           enable = false;
           steps = [ { block = "greet"; } ];
         };
-      }).github-actions.actions
+      }).github-actions.compositeActions
         ? greet;
     expected = false;
   };
@@ -122,7 +122,7 @@ in
           }
         ];
         jobs.build.steps = [ { block = "pwsh"; } ];
-      }).github-actions.actions.pwsh.runs.steps;
+      }).github-actions.compositeActions.pwsh.runs.steps;
     expected = [
       {
         run = "Write-Host hi";

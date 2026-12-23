@@ -7,8 +7,8 @@
 
 let
   inherit (config.github-actions)
+    actionRegistry
     changesFetchDepth
-    checkoutAction
     transformJobName
     forceRunAll
     ;
@@ -67,7 +67,7 @@ let
       hasVariantChanges = lib.any (v: v.changes != [ ]) (lib.attrValues job.variants);
       guardStep =
         step:
-        if (step.uses or null) == checkoutAction then
+        if (step.uses or null) == actionRegistry.checkout then
           step
         else
           step // { "if" = "\${{ ${ci-lib.variants.andIf variantGuard step} }}"; };
@@ -208,7 +208,7 @@ in
             runs-on = config.github-actions.defaultRunsOn;
             steps = [
               {
-                uses = checkoutAction;
+                uses = actionRegistry.checkout;
                 "with"."fetch-depth" = changesFetchDepth;
               }
               diffStep
@@ -267,7 +267,7 @@ in
     })
   ];
 
-  github-actions.actions = lib.mkIf (nativeChanges && changes != [ ]) {
+  github-actions.compositeActions = lib.mkIf (nativeChanges && changes != [ ]) {
     ${changesActionName} = changesAction;
   };
 }

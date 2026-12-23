@@ -1,42 +1,68 @@
-{ lib, ... }:
+_:
 
 let
-  # Renovate keeps these pins current via the custom manager in .github/renovate.json.
-  actions = {
-    checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; # v7
-    install-nix = "cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c"; # v32
-    cachix = "cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d"; # v18
-  };
-
-  # Nix with the terlar binary cache, writable for jobs that push to it.
-  cachixSteps = [
-    {
-      uses = actions.install-nix;
-      "with".extra_nix_config = ''
-        max-jobs = auto
-      '';
-    }
-    {
-      uses = actions.cachix;
-      "with" = {
-        useDaemon = true;
-        name = "terlar";
-        authToken = "\${{ secrets.CACHIX_AUTH_TOKEN }}";
-      };
-    }
-  ];
+  pushToken = "\${{ secrets.CACHIX_AUTH_TOKEN }}";
 in
 {
   # Dogfood
   first-ci-kit = {
     profiles.e2e.packages = ps: [ ps.glab ];
 
+    pipelineDefaults =
+      { config, ... }:
+      let
+        actions = config.github-actions.actionRegistry;
+      in
+      {
+        # Renovate keeps these pins current via the custom manager in .github/renovate.json.
+        github-actions.actionRegistry = {
+          install-nix = "cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c"; # v32
+          cachix = "cachix/cachix-action@982fc1dcbd6f7b2fc2fffb14df5755bd482f4a1d"; # v18
+        };
+
+        stepBlocks.nix = {
+          description = "Install Nix with the terlar binary cache";
+          # Composite actions cannot read secrets, so callers pass the token.
+          inputs.authToken = {
+            description = "Cachix auth token; empty for read-only";
+            default = "";
+          };
+          steps =
+            { inputs }:
+            [
+              {
+                github-actions = {
+                  uses = actions.install-nix;
+                  "with".extra_nix_config = ''
+                    max-jobs = auto
+                  '';
+                };
+              }
+              {
+                github-actions = {
+                  uses = actions.cachix;
+                  "with" = {
+                    useDaemon = true;
+                    name = "terlar";
+                    inherit (inputs) authToken;
+                  };
+                };
+              }
+            ];
+        };
+      };
+
     profileCache = {
       url = "https://terlar.cachix.org";
       warmup = {
         enable = true;
         job = {
-          github-actions.steps = lib.mkOrder 900 cachixSteps;
+          steps = [
+            {
+              block = "nix";
+              inputs.authToken = pushToken;
+            }
+          ];
           branches.main.triggers.onPush = true;
         };
       };
@@ -48,7 +74,6 @@ in
           defaultRunsOn = "ubuntu-latest";
           stepBlocks.mode = "native";
           changes.mode = "native";
-          checkoutAction = actions.checkout;
           settings = {
             name = "CI";
             on.push = {
@@ -64,9 +89,12 @@ in
 
         jobs = {
           check = {
-            github-actions = {
-              steps = cachixSteps;
-            };
+            steps = [
+              {
+                block = "nix";
+                inputs.authToken = pushToken;
+              }
+            ];
 
             commands = [
               "nix eval .#tests.first-ci-kit"
@@ -80,7 +108,6 @@ in
           defaultRunsOn = "ubuntu-latest";
           stepBlocks.mode = "native";
           changes.mode = "native";
-          checkoutAction = actions.checkout;
           settings = {
             name = "e2e";
             on = {
@@ -108,13 +135,7 @@ in
 
         jobs.e2e = {
           profile = "e2e";
-          github-actions.steps = lib.mkOrder 900 [
-            { uses = actions.install-nix; }
-            {
-              uses = actions.cachix;
-              "with".name = "terlar";
-            }
-          ];
+          steps = [ { block = "nix"; } ];
           github-actions = {
             name = "e2e (\${{ matrix.platform }})";
             # Fork PRs get no secrets.

@@ -10,11 +10,9 @@
 let
   inherit (rootConfig) jobs imageRegistry;
   inherit (rootConfig.github-actions)
-    checkoutAction
+    actionRegistry
     defaultRunsOn
-    downloadArtifactAction
     transformJobName
-    uploadArtifactAction
     ;
 
   isEnabledJob = name: (jobs.${name}.enable or true) && (jobs.${name}.github-actions.enable or true);
@@ -132,7 +130,7 @@ in
       steps = lib.mkMerge [
         (lib.mkIf config.checkout.enable (
           lib.mkBefore [
-            (lib.foldl' lib.recursiveUpdate { uses = checkoutAction; } [
+            (lib.foldl' lib.recursiveUpdate { uses = actionRegistry.checkout; } [
               (lib.optionalAttrs (config.checkout.fetchDepth != null) {
                 "with".fetch-depth = config.checkout.fetchDepth;
               })
@@ -192,7 +190,7 @@ in
     (lib.mkIf (config.artifacts.download != null) {
       steps = lib.mkOrder 600 [
         {
-          uses = downloadArtifactAction;
+          uses = actionRegistry.download-artifact;
           "with" = lib.mergeAttrsList [
             { inherit (config.artifacts.download) name; }
             (lib.optionalAttrs (config.artifacts.download.path != null) {
@@ -206,7 +204,7 @@ in
     (lib.mkIf (config.artifacts.upload != null && config.artifacts.upload.paths != [ ]) {
       steps = lib.mkOrder 1600 [
         {
-          uses = uploadArtifactAction;
+          uses = actionRegistry.upload-artifact;
           "with" = lib.mergeAttrsList [
             {
               inherit (config.artifacts.upload) name;

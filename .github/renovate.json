@@ -26,7 +26,7 @@
     {
       "description": "Update SHA-pinned GitHub Actions in Nix files",
       "customType": "regex",
-      "managerFilePatterns": ["/\\.nix$/"],
+      "managerFilePatterns": ["/\\.nix$/", "/^module\\/README\\.md$/"],
       "matchStrings": [
         "\"(?<depName>[\\w-]+/[\\w-]+)@(?<currentDigest>[0-9a-f]{40})\";\\s*#\\s*(?<currentValue>v[\\d.]+)"
       ],
@@ -40,6 +40,11 @@
     {
       "description": "Test fixtures use non-existent actions",
       "matchDepNames": ["a/b", "x/y"],
+      "enabled": false
+    },
+    {
+      "description": "Test fixtures use stable refs, independent of the pinned defaults",
+      "matchFileNames": ["module/tests/**"],
       "enabled": false
     },
     {

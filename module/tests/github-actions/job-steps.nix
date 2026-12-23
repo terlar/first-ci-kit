@@ -412,7 +412,7 @@ in
               b.steps = _: [ { block = "a"; } ];
             };
             jobs.build.steps = [ { block = "a"; } ];
-          }).github-actions.actions
+          }).github-actions.compositeActions
           null
       )).success;
     expected = false;
