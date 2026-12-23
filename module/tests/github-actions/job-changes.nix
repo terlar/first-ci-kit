@@ -98,7 +98,7 @@ in
     expr = test-lib.eval-github-actions {
       github-actions = {
         defaultRunsOn = "ubuntu-latest";
-        checkoutAction = "actions/checkout@v5";
+        actionRegistry.checkout = "actions/checkout@v5";
       };
       jobs = {
         job-a = {
@@ -758,11 +758,11 @@ in
             };
           };
         };
-        action = cfg.github-actions.actions.first-ci-kit-changes;
+        action = cfg.github-actions.compositeActions.first-ci-kit-changes;
       in
       {
         step = builtins.elemAt cfg.github-actions.settings.jobs.changes.steps 1;
-        actionNames = builtins.attrNames cfg.github-actions.actions;
+        actionNames = builtins.attrNames cfg.github-actions.compositeActions;
         inherit (action) outputs;
         inputs = builtins.attrNames action.inputs;
         actionEnv = (builtins.head action.runs.steps).env;
@@ -806,7 +806,7 @@ in
           changes.mode = "native";
         };
         jobs.job-a.branches.default.triggers.onMergeRequest = true;
-      }).github-actions.actions;
+      }).github-actions.compositeActions;
     expected = { };
   };
 }

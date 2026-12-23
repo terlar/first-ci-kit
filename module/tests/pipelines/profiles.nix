@@ -16,7 +16,11 @@ let
   ghSteps =
     cfg: pipeline: job:
     cfg.pipelines.${pipeline}.github-actions.settings.jobs.${job}.steps;
-  runs = steps: lib.remove "actions/checkout@v7" (map (s: s.run or s.uses or null) steps);
+  runs =
+    steps:
+    lib.filter (s: s == null || !lib.hasPrefix "actions/checkout@" s) (
+      map (s: s.run or s.uses or null) steps
+    );
   hasInfix = infix: lib.any (s: s != null && lib.hasInfix infix s);
 
   # Names of the shell functions defined in a step's `run` text.
@@ -78,7 +82,7 @@ in
       {
         uses = lib.elem "./.github/actions/profile-enter" (runs (ghSteps cfg "p" "j"));
         action = hasInfix "profile_enter '\${{ inputs.profile }}'" (
-          map (s: s.run or null) cfg.pipelines.p.github-actions.actions.profile-enter.runs.steps
+          map (s: s.run or null) cfg.pipelines.p.github-actions.compositeActions.profile-enter.runs.steps
         );
       };
     expected = {
@@ -274,7 +278,7 @@ in
             pipelines.p.github-actions.stepBlocks.mode = "native";
           }
         ];
-        inherit (cfg.pipelines.p.github-actions) actions;
+        actions = cfg.pipelines.p.github-actions.compositeActions;
         actionRun = name: (lib.head actions.${name}.runs.steps).run;
       in
       {

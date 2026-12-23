@@ -47,7 +47,7 @@
         first-ci-kit-gen-github-actions.settings.actions = lib.pipe ghPipelines [
           lib.attrValues
           (lib.concatMap (p: [ p ] ++ lib.attrValues p.pipelines))
-          (map (p: p.github-actions.actions))
+          (map (p: p.github-actions.compositeActions))
           lib.mergeAttrsList
           (lib.mapAttrs (n: _: lib.mkDefault ".github/actions/${n}/action.yml"))
         ];

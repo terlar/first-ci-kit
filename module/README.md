@@ -106,7 +106,7 @@ attribute set
 
 Module merged into every top-level pipeline and its child pipelines\.
 Use for shared settings such as ` github-actions.defaultRunsOn ` or
-` github-actions.checkoutAction `\.
+` github-actions.actionRegistry.checkout `\.
 
 Values are merged as normal module definitions\. If a pipeline sets the
 same option at normal priority, use ` lib.mkForce ` in the pipeline or
@@ -133,7 +133,7 @@ module
 {
   github-actions = {
     defaultRunsOn = "ubuntu-latest";
-    checkoutAction = "actions/checkout@<sha>"; # vX
+    actionRegistry.checkout = "actions/checkout@<sha>"; # vX
     stepBlocks.mode = "native";
   };
 }
@@ -1077,6 +1077,54 @@ lib.concatStringsSep "_"
 
 
 
+## github-actions\.actionRegistry
+
+
+
+Pinned action references (` owner/repo@ref `), keyed by name, for use
+as ` uses = config.github-actions.actionRegistry.<name> `\. Pin to a
+commit SHA with a trailing version comment (` "owner/repo@<sha>"; # vX `)
+to let Renovate keep it current\.
+
+` checkout `, ` upload-artifact ` and ` download-artifact ` are used by the
+generated checkout and artifact steps\. Setting one keeps the other
+defaults\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+{
+  checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; # v7
+  upload-artifact = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"; # v7
+  download-artifact = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"; # v8
+}
+
+```
+
+
+
+*Example:*
+
+```nix
+{
+  checkout = "actions/checkout@<sha>"; # v7
+  github-script = "actions/github-script@<sha>"; # v9
+}
+
+```
+
+*Declared by:*
+ - [github-actions\.nix](github-actions.nix)
+
+
+
 ## github-actions\.autoTriggers\.enable
 
 
@@ -1300,38 +1348,6 @@ signed integer
 
 
 
-## github-actions\.checkoutAction
-
-
-
-The default checkout action to use for jobs
-
-
-
-*Type:*
-string
-
-
-
-*Default:*
-
-```nix
-"actions/checkout@v7"
-```
-
-
-
-*Example:*
-
-```nix
-"actions/checkout@v5"
-```
-
-*Declared by:*
- - [github-actions\.nix](github-actions.nix)
-
-
-
 ## github-actions\.defaultBranch
 
 
@@ -1383,38 +1399,6 @@ null or string or list of string
 
 ```nix
 null
-```
-
-*Declared by:*
- - [github-actions\.nix](github-actions.nix)
-
-
-
-## github-actions\.downloadArtifactAction
-
-
-
-The download-artifact action to use for artifact download steps
-
-
-
-*Type:*
-string
-
-
-
-*Default:*
-
-```nix
-"actions/download-artifact@v8"
-```
-
-
-
-*Example:*
-
-```nix
-"actions/download-artifact@v3"
 ```
 
 *Declared by:*
@@ -1852,38 +1836,6 @@ function that evaluates to a(n) string
 
 ```nix
 <function>
-```
-
-*Declared by:*
- - [github-actions\.nix](github-actions.nix)
-
-
-
-## github-actions\.uploadArtifactAction
-
-
-
-The upload-artifact action to use for artifact upload steps
-
-
-
-*Type:*
-string
-
-
-
-*Default:*
-
-```nix
-"actions/upload-artifact@v7"
-```
-
-
-
-*Example:*
-
-```nix
-"actions/upload-artifact@v3"
 ```
 
 *Declared by:*
@@ -4173,6 +4125,8 @@ true
 
 ## jobs\.\<name>\.pipelineCall\.gitlab-ci\.allRulesInput
 
+
+
 When set to an input name, automatically computes all GitLab CI
 rules (MR + push) from the job’s ` branches ` config and passes them
 as that input to the child pipeline\. Unlike ` rulesInput `, this can
@@ -4225,8 +4179,6 @@ attribute set of (string or list of (string or (GitLab CI needs entry)))
 
 
 ## jobs\.\<name>\.pipelineCall\.gitlab-ci\.needsInputs
-
-
 
 Maps GitLab CI input names to child job name suffixes\. For each
 entry, automatically computes the child job names for all dependency

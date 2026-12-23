@@ -1,4 +1,4 @@
-{ test-lib, ... }:
+{ lib, test-lib, ... }:
 
 {
   test-github-actions-job-basic = {
@@ -154,6 +154,70 @@
     };
   };
 
+  test-github-actions-action-registry-defaults-pinned = {
+    expr = lib.pipe (lib.evalModules { modules = [ ../.. ]; }).config.github-actions.actionRegistry [
+      lib.attrValues
+      (lib.all (ref: builtins.match ".*@[0-9a-f]{40}" ref != null))
+    ];
+    expected = true;
+  };
+
+  test-github-actions-job-action-registry-checkout = {
+    expr = test-lib.eval-github-actions {
+      github-actions.defaultRunsOn = "ubuntu-latest";
+      github-actions.actionRegistry.checkout = "actions/checkout@abc";
+      jobs.job1 = {
+        checkout = true;
+        commands = [ "echo hello" ];
+      };
+    };
+    expected = {
+      jobs.job1 = {
+        runs-on = "ubuntu-latest";
+        steps = [
+          { uses = "actions/checkout@abc"; }
+          { run = "echo hello"; }
+        ];
+      };
+    };
+  };
+
+  test-github-actions-job-action-registry-keeps-other-defaults = {
+    expr = test-lib.eval-github-actions {
+      github-actions.defaultRunsOn = "ubuntu-latest";
+      github-actions.actionRegistry.checkout = "actions/checkout@abc";
+      jobs.job1 = {
+        commands = [ "build" ];
+        artifacts.download.name = "in";
+        artifacts.upload = {
+          name = "out";
+          paths = [ "out" ];
+        };
+      };
+    };
+    expected = {
+      jobs.job1 = {
+        runs-on = "ubuntu-latest";
+        steps = [
+          { uses = "actions/checkout@abc"; }
+          {
+            uses = "actions/download-artifact@v8";
+            "with".name = "in";
+          }
+          { run = "build"; }
+          {
+            uses = "actions/upload-artifact@v7";
+            "with" = {
+              name = "out";
+              path = "out";
+            };
+          }
+        ];
+      };
+    };
+  };
+
+  # Deprecated alias of actionRegistry.checkout.
   test-github-actions-job-custom-checkout-action = {
     expr = test-lib.eval-github-actions {
       github-actions.defaultRunsOn = "ubuntu-latest";

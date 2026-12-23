@@ -21,7 +21,7 @@ in
       description = ''
         Module merged into every top-level pipeline and its child pipelines.
         Use for shared settings such as `github-actions.defaultRunsOn` or
-        `github-actions.checkoutAction`.
+        `github-actions.actionRegistry.checkout`.
 
         Values are merged as normal module definitions. If a pipeline sets the
         same option at normal priority, use `lib.mkForce` in the pipeline or
@@ -31,7 +31,7 @@ in
         {
           github-actions = {
             defaultRunsOn = "ubuntu-latest";
-            checkoutAction = "actions/checkout@<sha>"; # vX
+            actionRegistry.checkout = "actions/checkout@<sha>"; # vX
             stepBlocks.mode = "native";
           };
         }
