@@ -3,7 +3,54 @@
 Options set under `first-ci-kit` in the flake-parts module. Each
 `pipelines.<name>` entry accepts the per-pipeline options below.
 
+## first-ci-kit\.actionRegistry
+
+Pinned action references (` owner/repo@ref `), keyed by name, including
+the built-in ` checkout ` and artifact defaults\. Every pipeline inherits
+these entries as ` github-actions.actionRegistry `, so ` pipelineDefaults `
+and per-pipeline settings still override them\.
+
+Read pins for top-level ` stepBlocks ` from here\. A native step block
+renders to one shared composite action, so a block’s pins must not
+differ between pipelines\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+{
+  checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; # v7
+  upload-artifact = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"; # v7
+  download-artifact = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"; # v8
+}
+
+```
+
+
+
+*Example:*
+
+```nix
+{
+  github-script = "actions/github-script@<sha>"; # v9
+}
+
+```
+
+*Declared by:*
+ - [top-level/interface\.nix](top-level/interface.nix)
+
+
+
 ## first-ci-kit\.componentPipelines
+
+
 
 Fan out one top-level pipeline per component found by stack discovery\.
 Each pipeline has ` stackDiscovery.includeComponents = [ component ] `\.
@@ -1087,8 +1134,8 @@ commit SHA with a trailing version comment (` "owner/repo@<sha>"; # vX `)
 to let Renovate keep it current\.
 
 ` checkout `, ` upload-artifact ` and ` download-artifact ` are used by the
-generated checkout and artifact steps\. Setting one keeps the other
-defaults\.
+generated checkout and artifact steps\. Entries are inherited from
+` first-ci-kit.actionRegistry `; setting one here keeps the others\.
 
 
 
@@ -1098,15 +1145,7 @@ attribute set of string
 
 
 *Default:*
-
-```nix
-{
-  checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; # v7
-  upload-artifact = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"; # v7
-  download-artifact = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"; # v8
-}
-
-```
+inherited from ` first-ci-kit.actionRegistry `
 
 
 
@@ -6759,6 +6798,14 @@ Stage for the trigger job\.
 
 *Type:*
 string
+
+
+
+*Default:*
+
+```nix
+lib.defaultTo ".post" config.gitlab-ci.defaultStage
+```
 
 *Declared by:*
  - [pipelines/pipeline/interface\.nix](pipelines/pipeline/interface.nix)

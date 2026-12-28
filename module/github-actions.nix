@@ -158,13 +158,7 @@ in
     actionRegistry = lib.mkOption {
       type = types.attrsOf types.str;
       default = { };
-      defaultText = lib.literalExpression ''
-        {
-          checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; # v7
-          upload-artifact = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"; # v7
-          download-artifact = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"; # v8
-        }
-      '';
+      defaultText = lib.literalMD "inherited from `first-ci-kit.actionRegistry`";
       description = ''
         Pinned action references (`owner/repo@ref`), keyed by name, for use
         as `uses = config.github-actions.actionRegistry.<name>`. Pin to a
@@ -172,8 +166,8 @@ in
         to let Renovate keep it current.
 
         `checkout`, `upload-artifact` and `download-artifact` are used by the
-        generated checkout and artifact steps. Setting one keeps the other
-        defaults.
+        generated checkout and artifact steps. Entries are inherited from
+        `first-ci-kit.actionRegistry`; setting one here keeps the others.
       '';
       example = lib.literalExpression ''
         {
@@ -395,13 +389,6 @@ in
   };
 
   config = lib.mkMerge [
-    {
-      github-actions.actionRegistry = lib.mapAttrs (_: lib.mkDefault) {
-        checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; # v7
-        upload-artifact = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"; # v7
-        download-artifact = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"; # v8
-      };
-    }
     (lib.mkIf (config.github-actions.stepBlocks.mode == "native") {
       github-actions.compositeActions = lib.genAttrs usedStepBlockNames (
         ci-lib.stepBlocks.toGithubAction { blocks = config.stepBlocks; }

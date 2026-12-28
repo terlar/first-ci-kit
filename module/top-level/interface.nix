@@ -15,6 +15,27 @@ in
       '';
     };
 
+    actionRegistry = lib.mkOption {
+      type = types.attrsOf types.str;
+      default = { };
+      defaultText = lib.literalExpression (builtins.readFile ../default-actions.nix);
+      description = ''
+        Pinned action references (`owner/repo@ref`), keyed by name, including
+        the built-in `checkout` and artifact defaults. Every pipeline inherits
+        these entries as `github-actions.actionRegistry`, so `pipelineDefaults`
+        and per-pipeline settings still override them.
+
+        Read pins for top-level `stepBlocks` from here. A native step block
+        renders to one shared composite action, so a block's pins must not
+        differ between pipelines.
+      '';
+      example = lib.literalExpression ''
+        {
+          github-script = "actions/github-script@<sha>"; # v9
+        }
+      '';
+    };
+
     pipelineDefaults = lib.mkOption {
       type = types.deferredModule;
       default = { };

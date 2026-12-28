@@ -724,6 +724,27 @@ Declare `stepBlocks.<name>` with an `inputs` spec and a `steps` function, then r
 
 Top-level `stepBlocks` are inherited by every pipeline (and by child pipelines), overridable per pipeline.
 
+### Pinned actions in stepBlocks
+
+A block's `steps` is a plain function, so it sees an action pin only through the `config` in scope where the block is defined. Put pins in the top-level `actionRegistry` and read them from there:
+
+```nix
+{ config, ... }:
+let
+  actions = config.first-ci-kit.actionRegistry;
+in
+{
+  first-ci-kit = {
+    actionRegistry.install-nix = "cachix/install-nix-action@<sha>"; # v32
+    stepBlocks.nix.steps = _: [ { github-actions.uses = actions.install-nix; } ];
+  };
+}
+```
+
+Every pipeline inherits these entries as `github-actions.actionRegistry`, so blocks and jobs use the same pins. The registry also holds the built-in `checkout`, `upload-artifact` and `download-artifact` pins.
+
+Keep a block's pins at the top level. A native block renders to one shared composite action under `./.github/actions/<name>`, so its pins cannot differ between pipelines. Overriding an entry in `pipelineDefaults` or a pipeline changes that pipeline's jobs, but not pins that top-level stepBlocks read.
+
 By default (`github-actions.stepBlocks.mode = "expanded"`), GitHub Actions inlines the block's steps directly into the job. Set `github-actions.stepBlocks.mode = "native"` to instead render a composite action under `./.github/actions/<name>` and call it with `uses:` — jobs that use a block then need `checkout.enable = true` (native actions are checked out from the repository).
 
 **GitLab CI only supports expanded mode** — `gitlab-ci.stepBlocks.mode = "native"` fails eval with `gitlab-ci.stepBlocks.mode = "native" is not supported yet; use "expanded"`.

@@ -155,9 +155,9 @@
   };
 
   test-github-actions-action-registry-defaults-pinned = {
-    expr = lib.pipe (lib.evalModules { modules = [ ../.. ]; }).config.github-actions.actionRegistry [
+    expr = lib.pipe (lib.evalModules { modules = [ ../../top-level ]; }).config.actionRegistry [
       lib.attrValues
-      (lib.all (ref: builtins.match ".*@[0-9a-f]{40}" ref != null))
+      (refs: refs != [ ] && lib.all (ref: builtins.match ".*@[0-9a-f]{40}" ref != null) refs)
     ];
     expected = true;
   };
