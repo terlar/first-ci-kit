@@ -97,7 +97,7 @@ github_find_run() { # sha -> run id or empty
 github_wait_done() { # run id
 	local deadline=$((SECONDS + WAIT_TIMEOUT))
 	until [ "$(gh run view "$1" -R "$(repo_for github)" --json status -q .status)" = completed ]; do
-		[ $SECONDS -lt $deadline ] || die "timed out waiting for run $1"
+		[ $SECONDS -lt $deadline ] || { echo "timed out waiting for run $1" >&2; return 1; }
 		sleep "$POLL"
 	done
 }
@@ -134,15 +134,16 @@ gitlab_wait_done() { # pipeline id
 	local s deadline=$((SECONDS + WAIT_TIMEOUT))
 	while :; do
 		s=$(glab api "projects/$(gitlab_project)/pipelines/$1" | "$JQ" -r .status)
-		[ $SECONDS -lt $deadline ] || die "timed out waiting for pipeline $1"
+		[ $SECONDS -lt $deadline ] || { echo "timed out waiting for pipeline $1" >&2; return 1; }
 		case "$s" in created | waiting_for_resource | preparing | pending | running) sleep "$POLL" ;; *) return 0 ;; esac
 	done
 }
 
 gitlab_results() { # pipeline id
 	glab api --paginate "projects/$(gitlab_project)/pipelines/$1/jobs?per_page=100" |
-		"$JQ" -r '.[] | [.id, .name, .status] | @tsv' |
-		while IFS=$'\t' read -r id name status; do
+		"$JQ" -r '.[] | [.id, .name, .status, (.failure_reason // "")] | @tsv' |
+		while IFS=$'\t' read -r id name status reason; do
+			[ -z "$reason" ] || printf '%s %s\n' "$(normalize_name <<<"$name")" "$reason" >>"${REASONS:-/dev/null}"
 			case "$status" in success) r=success ;; failed) r=failure ;; *) r=skipped ;; esac
 			if [ "$r" = success ] && [[ "$name" == checks:* ]] &&
 				glab api "projects/$(gitlab_project)/jobs/$id/trace" | grep -q 'No changes for variant'; then
@@ -156,13 +157,17 @@ gitlab_delete_branch() { glab api -X DELETE "projects/$(gitlab_project)/reposito
 
 # ---- driver ----
 
-wait_for_run() { # platform sha -> run id (empty if none appeared)
-	local platform=$1 sha=$2 id deadline=$((SECONDS + ${START_TIMEOUT:-300}))
+wait_for_run() { # platform sha -> run id; empty if none appeared, status 2 if the API kept failing
+	local platform=$1 sha=$2 id errs=0 deadline=$((SECONDS + ${START_TIMEOUT:-300}))
 	while [ $SECONDS -lt $deadline ]; do
-		id=$("${platform}_find_run" "$sha")
-		[ -n "$id" ] && { echo "$id"; return 0; }
+		if id=$("${platform}_find_run" "$sha"); then
+			[ -n "$id" ] && { echo "$id"; return 0; }
+		else
+			errs=$((errs + 1))
+		fi
 		sleep "$POLL"
 	done
+	[ $errs -eq 0 ] || return 2
 }
 
 cmd_prepare() {
@@ -211,14 +216,59 @@ ensure_base() {
 	BASE_PUSHED="$BASE_PUSHED$1 "
 }
 
-# Append the scenario's job graph to the GitHub job summary (whichever platform it ran on);
-# one write so concurrent scenarios don't interleave.
-job_summary_graph() { # scenario platform rc results-file
-	[ -n "${GITHUB_STEP_SUMMARY:-}" ] || return 0
-	local wf=.github/workflows/ci.yml
-	[ "$2" = github ] || wf=.gitlab-ci.yml
-	printf '### %s %s (%s)\n\n```mermaid\n%s\n```\n\n' "$([ "$3" -eq 0 ] && echo ✅ || echo ❌)" "$1" "$2" \
-		"$(pipeline-graph "$WORK/$wf" "$4")" >>"$GITHUB_STEP_SUMMARY"
+REPORT_DIR=$(mktemp -d)
+
+# Human-readable text for GitLab job failure reasons that are the environment's fault, not the code's.
+infra_reasons() { # reasons-file ("job reason" lines)
+	awk '{ n[$2]++ } END { for (r in n) print r, n[r] }' "$1" | sort | while read -r r c; do
+		case "$r" in
+		ci_quota_exceeded) t="GitLab CI minutes quota exceeded" ;;
+		no_matching_runners) t="no matching GitLab runner" ;;
+		runner_system_failure | stuck_or_timeout_failure | scheduler_failure | api_failure | data_integrity_failure | runner_unsupported | user_blocked) t="GitLab infrastructure failure" ;;
+		*) continue ;;
+		esac
+		printf '%s (%s) on %s job(s); ' "$t" "$r" "$c"
+	done | sed 's/; $//'
+}
+
+# Record one scenario outcome: a table row, a summary section (reason, failed
+# expectations, job graph) and a GitHub annotation. Files are assembled by write_summary.
+report() { # scenario platform rc why fails results-file
+	local icon=✅
+	[ "$3" -eq 0 ] || icon=❌
+	printf '%s\t%s\t%s\t%s\n' "$icon" "$1" "$2" "${4:--}" >"$REPORT_DIR/$1-$2.tsv"
+	{
+		printf '### %s %s (%s)\n\n' "$icon" "$1" "$2"
+		[ "$3" -eq 0 ] || printf '> [!CAUTION]\n> **%s**\n\n' "$4"
+		[ -z "$5" ] || printf '```\n%s\n```\n\n' "$5"
+		if [ -s "${6:-}" ] && command -v pipeline-graph >/dev/null; then
+			local wf=.github/workflows/ci.yml
+			[ "$2" = github ] || wf=.gitlab-ci.yml
+			printf '```mermaid\n%s\n```\n\n' "$(pipeline-graph "$WORK/$wf" "$6")"
+		fi
+	} >"$REPORT_DIR/$1-$2.md"
+	[ "$3" -eq 0 ] || [ -z "${GITHUB_ACTIONS:-}" ] || echo "::error title=e2e $1 [$2]::$4"
+	return 0
+}
+
+# Overview table (failures first), then the per-scenario sections, into the GitHub job summary.
+write_summary() {
+	[ -n "${GITHUB_STEP_SUMMARY:-}" ] && ls "$REPORT_DIR"/*.tsv >/dev/null 2>&1 || return 0
+	{
+		echo "## e2e results"
+		echo
+		echo "| | Scenario | Platform | Problem |"
+		echo "|-|-|-|-|"
+		for want in ❌ ✅; do
+			cat "$REPORT_DIR"/*.tsv | awk -F'\t' -v w="$want" '$1 == w { gsub(/\|/, "\\|", $4); printf "| %s | %s | %s | %s |\n", $1, $2, $3, ($4 == "-" ? "" : $4) }'
+		done
+		echo
+		for want in ❌ ✅; do
+			for t in "$REPORT_DIR"/*.tsv; do
+				[ "$(cut -f1 "$t")" = "$want" ] && cat "${t%.tsv}.md"
+			done
+		done
+	} >>"$GITHUB_STEP_SUMMARY"
 }
 
 run_scenario() { # scenario platform
@@ -262,21 +312,41 @@ run_scenario() { # scenario platform
 	*) die "unknown event '$event'" ;;
 	esac
 
+	local why="" fails="" find_rc=0 reasons infra
+	reasons=$(mktemp)
 	if [ ${#expect[@]} -eq 0 ]; then
-		START_TIMEOUT=${NO_RUN_WAIT:-120} id=$(wait_for_run "$platform" "$sha")
-		if [ -n "$id" ]; then echo "FAIL expected no pipeline, got $id"; rc=1; else echo "ok (no pipeline)"; fi
+		id=$(START_TIMEOUT=${NO_RUN_WAIT:-120} wait_for_run "$platform" "$sha") || find_rc=$?
+		if [ -n "$id" ]; then
+			rc=1
+			why="expected no pipeline, got $id"
+		elif [ "$find_rc" -ne 0 ]; then
+			rc=1
+			why="API errors (rate limited?) while checking for a pipeline, so it is unknown whether one started"
+		fi
 	else
-		id=$(wait_for_run "$platform" "$sha")
-		[ -n "$id" ] || { echo "FAIL no pipeline appeared for $sha"; rc=1; }
-		if [ $rc -eq 0 ]; then
-			"${platform}_wait_done" "$id"
+		id=$(wait_for_run "$platform" "$sha") || find_rc=$?
+		if [ -z "$id" ]; then
+			rc=1
+			why="no pipeline appeared for $sha"
+			[ "$find_rc" -eq 0 ] || why="$why (API errors, rate limited?, while polling)"
+		elif ! "${platform}_wait_done" "$id"; then
+			rc=1
+			why="timed out waiting for pipeline $id"
+		else
 			results=$(mktemp)
-			"${platform}_results" "$id" | sort >"$results"
-			check_expectations "$results" "${expect[@]}" || { rc=1; echo "-- results:"; cat "$results"; }
-			job_summary_graph "$name" "$platform" "$rc" "$results"
-			[ $rc -eq 0 ] && echo "ok"
+			REASONS=$reasons "${platform}_results" "$id" | sort >"$results"
+			fails=$(check_expectations "$results" "${expect[@]}") || rc=1
+			[ $rc -eq 0 ] || { why="${fails%%$'\n'*}"; echo "$fails"; echo "-- results:"; cat "$results"; }
+			infra=$(infra_reasons "$reasons")
+			if [ -n "$infra" ]; then
+				rc=1
+				why="ENVIRONMENT PROBLEM, not a code failure: $infra"
+			fi
 		fi
 	fi
+	[ -z "$why" ] || echo "FAIL $why"
+	[ $rc -ne 0 ] || echo "ok"
+	report "$name" "$platform" "$rc" "$why" "$fails" "$results"
 	git worktree remove --force "$work" 2>/dev/null || true
 	[ "$event" = push ] || "${platform}_delete_branch" "$branch"
 	return $rc
@@ -308,6 +378,7 @@ cmd_all() {
 			run_scenario "$n" "$p" || failed=$((failed + 1))
 		done
 	done
+	write_summary
 	echo "failed: $failed"
 	[ "$failed" -eq 0 ]
 }
@@ -322,7 +393,7 @@ case "${1:-}" in
 list) for s in "$E2E"/scenarios/*.sh; do (source "$s"; printf '%s\t%s\t%s\n' "$(basename "$s" .sh)" "$event" "$desc"); done ;;
 prepare) cmd_prepare ;;
 sync) cmd_prepare && cd "$WORK" && cmd_push_main ;;
-run) ensure_work && run_scenario "${2:?scenario}" "${3:?github|gitlab}" ;;
+run) ensure_work && { run_scenario "${2:?scenario}" "${3:?github|gitlab}" || rc=$?; write_summary; exit "${rc:-0}"; } ;;
 all) ensure_work && cmd_all "${2:-}" ;;
 *) sed -n '2,14p' "$0"; exit 2 ;;
 esac

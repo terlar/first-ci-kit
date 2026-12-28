@@ -54,6 +54,15 @@ Each `expect` entry is `<kind> <regex>` against normalised names:
 
 An empty `expect=()` means "no pipeline should appear".
 
+### Reading a failure
+
+The job summary opens with a results table, failures first. Each failed scenario has a
+callout with the reason, the failed expectations and the job graph; a failure also
+raises an annotation on the run. Problems that are the environment's fault (GitLab CI
+quota exceeded, no runner, runner failure) are labelled "ENVIRONMENT PROBLEM, not a
+code failure". Rate limiting while looking for a pipeline fails the scenario instead of
+counting as "no pipeline".
+
 ### Job graph
 
 In CI each scenario (GitHub and GitLab) appends a Mermaid graph of the pipeline (jobs and `needs`,
