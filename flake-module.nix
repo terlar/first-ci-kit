@@ -54,6 +54,7 @@ in
       packages = {
         gha-path-changes = pkgs.callPackage ./packages/gha-path-changes { };
         gha-job-summary = pkgs.callPackage ./packages/gha-job-summary { };
+        pipeline-graph = pkgs.callPackage ./packages/pipeline-graph { };
       }
       // lib.mapAttrs' (
         name: profile:

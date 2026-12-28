@@ -211,6 +211,16 @@ ensure_base() {
 	BASE_PUSHED="$BASE_PUSHED$1 "
 }
 
+# Append the scenario's job graph to the GitHub job summary (whichever platform it ran on);
+# one write so concurrent scenarios don't interleave.
+job_summary_graph() { # scenario platform rc results-file
+	[ -n "${GITHUB_STEP_SUMMARY:-}" ] || return 0
+	local wf=.github/workflows/ci.yml
+	[ "$2" = github ] || wf=.gitlab-ci.yml
+	printf '### %s %s (%s)\n\n```mermaid\n%s\n```\n\n' "$([ "$3" -eq 0 ] && echo ✅ || echo ❌)" "$1" "$2" \
+		"$(pipeline-graph "$WORK/$wf" "$4")" >>"$GITHUB_STEP_SUMMARY"
+}
+
 run_scenario() { # scenario platform
 	local name=$1 platform=$2 file
 	file=$E2E/scenarios/$name.sh
@@ -263,6 +273,7 @@ run_scenario() { # scenario platform
 			results=$(mktemp)
 			"${platform}_results" "$id" | sort >"$results"
 			check_expectations "$results" "${expect[@]}" || { rc=1; echo "-- results:"; cat "$results"; }
+			job_summary_graph "$name" "$platform" "$rc" "$results"
 			[ $rc -eq 0 ] && echo "ok"
 		fi
 	fi

@@ -54,6 +54,13 @@ Each `expect` entry is `<kind> <regex>` against normalised names:
 
 An empty `expect=()` means "no pipeline should appear".
 
+### Job graph
+
+In CI each scenario (GitHub and GitLab) appends a Mermaid graph of the pipeline (jobs and `needs`,
+colored by outcome) to the run's job summary. It comes from `pipeline-graph`, which
+also works standalone on any generated workflow or GitLab file, without results:
+`nix run .#pipeline-graph -- .github/workflows/ci.yml`.
+
 ## Running locally
 
 Needs `gh`, `glab`, `jaq` or `jq`, `git`, `nix`, logged in to github.com and gitlab.com

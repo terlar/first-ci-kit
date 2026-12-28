@@ -6,7 +6,10 @@ in
 {
   # Dogfood
   first-ci-kit = {
-    profiles.e2e.packages = ps: [ ps.glab ];
+    profiles.e2e.packages = ps: [
+      ps.glab
+      ps.pipeline-graph
+    ];
 
     pipelineDefaults =
       { config, ... }:
