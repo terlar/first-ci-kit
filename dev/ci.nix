@@ -6,7 +6,10 @@ in
 {
   # Dogfood
   first-ci-kit = {
-    profiles.e2e.packages = ps: [ ps.glab ];
+    profiles.e2e.packages = ps: [
+      ps.glab
+      ps.pipeline-graph
+    ];
 
     pipelineDefaults =
       { config, ... }:
@@ -113,6 +116,12 @@ in
             on = {
               pull_request = {
                 branches = [ "main" ];
+                types = [
+                  "opened"
+                  "synchronize"
+                  "reopened"
+                  "labeled"
+                ];
                 paths = [
                   "module/**"
                   "packages/**"
@@ -123,7 +132,16 @@ in
                   ".github/workflows/e2e.yml"
                 ];
               };
-              workflow_dispatch = { };
+              workflow_dispatch.inputs.platform = {
+                description = "Platforms to test";
+                type = "choice";
+                options = [
+                  "github"
+                  "gitlab"
+                  "both"
+                ];
+                default = "both";
+              };
             };
             # The sandbox repos are shared, so only one run at a time.
             concurrency = {
@@ -138,17 +156,15 @@ in
           steps = [ { block = "nix"; } ];
           github-actions = {
             name = "e2e (\${{ matrix.platform }})";
-            # Fork PRs get no secrets.
+            # Fork PRs get no secrets. Adding any other label must not start a run.
             "if" =
-              "github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository";
+              "github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.action != 'labeled' || github.event.label.name == 'e2e-gitlab'))";
             environment = "e2e";
             timeout-minutes = 60;
             strategy = {
               fail-fast = false;
-              matrix.platform = [
-                "github"
-                "gitlab"
-              ];
+              # GitLab has a CI minutes quota: on PRs it only runs with the e2e-gitlab label.
+              matrix.platform = "\${{ fromJSON(github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' && '[\"github\",\"gitlab\"]' || format('[\"{0}\"]', inputs.platform)) || contains(github.event.pull_request.labels.*.name, 'e2e-gitlab') && '[\"github\",\"gitlab\"]' || '[\"github\"]') }}";
             };
             env = {
               SANDBOX_GITHUB = "terlar/first-ci-kit-e2e";

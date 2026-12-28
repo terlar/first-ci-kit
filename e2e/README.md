@@ -54,6 +54,22 @@ Each `expect` entry is `<kind> <regex>` against normalised names:
 
 An empty `expect=()` means "no pipeline should appear".
 
+### Reading a failure
+
+The job summary opens with a results table, failures first. Each failed scenario has a
+callout with the reason, the failed expectations and the job graph; a failure also
+raises an annotation on the run. Problems that are the environment's fault (GitLab CI
+quota exceeded, no runner, runner failure) are labelled "ENVIRONMENT PROBLEM, not a
+code failure". Rate limiting while looking for a pipeline fails the scenario instead of
+counting as "no pipeline".
+
+### Job graph
+
+In CI each scenario (GitHub and GitLab) appends a Mermaid graph of the pipeline (jobs and `needs`,
+colored by outcome) to the run's job summary. It comes from `pipeline-graph`, which
+also works standalone on any generated workflow or GitLab file, without results:
+`nix run .#pipeline-graph -- .github/workflows/ci.yml`.
+
 ## Running locally
 
 Needs `gh`, `glab`, `jaq` or `jq`, `git`, `nix`, logged in to github.com and gitlab.com
@@ -82,6 +98,11 @@ each scoped to the sandbox repos only:
 Only same-repo PRs run it (fork PRs have no secrets). Runs are serialised
 (`concurrency: e2e`) because the sandbox `main` is shared, and platforms run
 as separate jobs against separate sandbox repos.
+
+GitLab has a CI minutes quota, so on PRs only the GitHub platform runs by default.
+Add the `e2e-gitlab` label to a PR to run both (it stays in effect for later pushes).
+To run on demand, use workflow_dispatch with the `platform` input:
+`gh workflow run e2e -f platform=gitlab --ref <branch>`.
 
 The GitLab sandbox `main` must allow force-push, because `sync` and push
 scenarios reset it.

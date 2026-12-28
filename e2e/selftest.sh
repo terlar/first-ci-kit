@@ -20,4 +20,16 @@ check_expectations "$r" 'ran ^z' >/dev/null && fail "absent job counts as not ra
 check_expectations "$r" 'idle ^x_plan$' >/dev/null && fail "success is not idle"
 check_expectations "$r" 'idle ^y_plan$' >/dev/null && fail "failure is not idle"
 check_expectations "$r" 'bogus x' >/dev/null && fail "unknown kind must fail"
+if command -v pipeline-graph >/dev/null; then
+	wf=$(mktemp)
+	echo '{"jobs":{"changes":{},"a":{"needs":["changes"]},"b":{"needs":["changes","a"]},"summary":{"needs":["a","b"]}}}' >"$wf"
+	g=$(pipeline-graph "$wf" "$r")
+	grep -q 'a --> b' <<<"$g" || fail "graph edge"
+	grep -qE 'changes|summary' <<<"$g" && fail "graph hides changes/summary"
+	d=$(mktemp -d)
+	echo '{"include":[{"local":"t.yml","inputs":{"n":"x","pn":[{"job":"top"}]}}],"stages":["s"],"top":{}}' >"$d/ci.yml"
+	printf '{"spec":{}}\n---\n{"$[[ inputs.n ]]_p":{"needs":"$[[ inputs.pn ]]"},"$[[ inputs.n ]]_d":{"needs":[{"job":"$[[ inputs.n ]]_p"}]}}\n' >"$d/t.yml"
+	g=$(pipeline-graph "$d/ci.yml")
+	grep -q 'top --> x_p' <<<"$g" && grep -q 'x_p --> x_d' <<<"$g" || fail "gitlab graph: $g"
+fi
 echo "selftest ok"
