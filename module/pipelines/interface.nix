@@ -22,6 +22,12 @@
           config.childPipelineDefaults
           # Children inherit the parent's stepBlocks (per entry, overridable).
           { config.stepBlocks = lib.mapAttrs (_: lib.mkDefault) config.stepBlocks; }
+          # ...and the parent's actionRegistry.
+          {
+            config.github-actions.actionRegistry = lib.mapAttrs (
+              _: lib.mkOverride 900
+            ) config.github-actions.actionRegistry;
+          }
         ];
       }
     );

@@ -15,6 +15,26 @@ in
       '';
     };
 
+    actionRegistry = lib.mkOption {
+      type = types.attrsOf types.str;
+      default = { };
+      description = ''
+        Pinned action references (`owner/repo@ref`), keyed by name. Every
+        pipeline inherits these entries as `github-actions.actionRegistry`, so
+        `pipelineDefaults` and per-pipeline settings still override them.
+
+        Unlike the pipeline option this holds only what you set, without the
+        built-in `checkout` and artifact defaults. Use it where pipeline
+        config is out of reach, such as top-level `stepBlocks`, which only
+        see this registry and not per-pipeline overrides.
+      '';
+      example = lib.literalExpression ''
+        {
+          github-script = "actions/github-script@<sha>"; # v9
+        }
+      '';
+    };
+
     pipelineDefaults = lib.mkOption {
       type = types.deferredModule;
       default = { };

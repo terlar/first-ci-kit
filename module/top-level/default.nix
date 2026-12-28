@@ -44,6 +44,8 @@ in
       # GitLab CI components require no explicit path configuration.
       gitlab-ci.templatePath = lib.mkDefault "${config.gitlab-ci.templatesPath}/${name}/template.yml";
       stepBlocks = lib.mapAttrs (_: lib.mkDefault) topConfig.stepBlocks;
+      # 900 beats the built-in mkDefault pins; pipelineDefaults and pipelines still win.
+      github-actions.actionRegistry = lib.mapAttrs (_: lib.mkOverride 900) topConfig.actionRegistry;
     };
 
   config.pipelines = lib.mkMerge (

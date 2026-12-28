@@ -3,7 +3,49 @@
 Options set under `first-ci-kit` in the flake-parts module. Each
 `pipelines.<name>` entry accepts the per-pipeline options below.
 
+## first-ci-kit\.actionRegistry
+
+Pinned action references (` owner/repo@ref `), keyed by name\. Every
+pipeline inherits these entries as ` github-actions.actionRegistry `, so
+` pipelineDefaults ` and per-pipeline settings still override them\.
+
+Unlike the pipeline option this holds only what you set, without the
+built-in ` checkout ` and artifact defaults\. Use it where pipeline
+config is out of reach, such as top-level ` stepBlocks `, which only
+see this registry and not per-pipeline overrides\.
+
+
+
+*Type:*
+attribute set of string
+
+
+
+*Default:*
+
+```nix
+{ }
+```
+
+
+
+*Example:*
+
+```nix
+{
+  github-script = "actions/github-script@<sha>"; # v9
+}
+
+```
+
+*Declared by:*
+ - [top-level/interface\.nix](top-level/interface.nix)
+
+
+
 ## first-ci-kit\.componentPipelines
+
+
 
 Fan out one top-level pipeline per component found by stack discovery\.
 Each pipeline has ` stackDiscovery.includeComponents = [ component ] `\.
