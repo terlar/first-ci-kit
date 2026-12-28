@@ -99,6 +99,11 @@ Only same-repo PRs run it (fork PRs have no secrets). Runs are serialised
 (`concurrency: e2e`) because the sandbox `main` is shared, and platforms run
 as separate jobs against separate sandbox repos.
 
+GitLab has a CI minutes quota, so on PRs only the GitHub platform runs by default.
+Add the `e2e-gitlab` label to a PR to run both (it stays in effect for later pushes).
+To run on demand, use workflow_dispatch with the `platform` input:
+`gh workflow run e2e -f platform=gitlab --ref <branch>`.
+
 The GitLab sandbox `main` must allow force-push, because `sync` and push
 scenarios reset it.
 

@@ -9,7 +9,7 @@ jobs:
       SANDBOX_GITHUB: terlar/first-ci-kit-e2e
       SANDBOX_GITLAB: terlar/first-ci-kit-e2e
     environment: e2e
-    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
+    if: github.event_name != 'pull_request' || (github.event.pull_request.head.repo.full_name == github.repository && (github.event.action != 'labeled' || github.event.label.name == 'e2e-gitlab'))
     name: e2e (${{ matrix.platform }})
     runs-on: ubuntu-latest
     steps:
@@ -24,9 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        platform:
-          - github
-          - gitlab
+        platform: ${{ fromJSON(github.event_name == 'workflow_dispatch' && (inputs.platform == 'both' && '["github","gitlab"]' || format('["{0}"]', inputs.platform)) || contains(github.event.pull_request.labels.*.name, 'e2e-gitlab') && '["github","gitlab"]' || '["github"]') }}
     timeout-minutes: 60
 name: e2e
 "on":
@@ -41,4 +39,18 @@ name: e2e
       - flake-module.nix
       - e2e/**
       - .github/workflows/e2e.yml
-  workflow_dispatch: {}
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - labeled
+  workflow_dispatch:
+    inputs:
+      platform:
+        default: both
+        description: Platforms to test
+        options:
+          - github
+          - gitlab
+          - both
+        type: choice
