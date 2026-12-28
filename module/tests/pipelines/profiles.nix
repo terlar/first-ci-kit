@@ -214,7 +214,7 @@ in
         "."
         "./dev"
       ];
-      uploadName = "Upload flake inputs";
+      uploadName = "Upload flake inputs (\${{ matrix.DIR }})";
       uploadFailFast = false;
       uploadEnv = "\${{ matrix.DIR }}";
       upload = true;
