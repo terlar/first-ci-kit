@@ -157,7 +157,7 @@ in
               ${warmup.uploadJobName} = {
                 imports = [ warmupJob ];
                 github-actions = {
-                  name = lib.mkForce "Upload flake inputs";
+                  name = lib.mkForce "Upload flake inputs (\${{ matrix.DIR }})";
                 };
                 # Indexed: dirs like "./a/b" are not valid variant names.
                 variants = lib.listToAttrs (
