@@ -6799,6 +6799,14 @@ Stage for the trigger job\.
 *Type:*
 string
 
+
+
+*Default:*
+
+```nix
+lib.defaultTo ".post" config.gitlab-ci.defaultStage
+```
+
 *Declared by:*
  - [pipelines/pipeline/interface\.nix](pipelines/pipeline/interface.nix)
 

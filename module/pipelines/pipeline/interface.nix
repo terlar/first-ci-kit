@@ -60,6 +60,7 @@ in
         trigger = {
           stage = lib.mkOption {
             type = types.str;
+            defaultText = lib.literalExpression ''lib.defaultTo ".post" config.gitlab-ci.defaultStage'';
             description = "Stage for the trigger job.";
           };
 
