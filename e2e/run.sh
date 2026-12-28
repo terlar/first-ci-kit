@@ -283,7 +283,7 @@ run_scenario() { # scenario platform
 	source "$file"
 
 	RUN_ID="$(date +%s)-$BASHPID-$RANDOM"
-	local work branch sha results id rc=0
+	local work branch sha id rc=0 results=""
 	work=$(mktemp -d)
 	git worktree add -q --detach "$work" HEAD
 	(
