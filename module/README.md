@@ -5,14 +5,14 @@ Options set under `first-ci-kit` in the flake-parts module. Each
 
 ## first-ci-kit\.actionRegistry
 
-Pinned action references (` owner/repo@ref `), keyed by name\. Every
-pipeline inherits these entries as ` github-actions.actionRegistry `, so
-` pipelineDefaults ` and per-pipeline settings still override them\.
+Pinned action references (` owner/repo@ref `), keyed by name, including
+the built-in ` checkout ` and artifact defaults\. Every pipeline inherits
+these entries as ` github-actions.actionRegistry `, so ` pipelineDefaults `
+and per-pipeline settings still override them\.
 
-Unlike the pipeline option this holds only what you set, without the
-built-in ` checkout ` and artifact defaults\. Use it where pipeline
-config is out of reach, such as top-level ` stepBlocks `, which only
-see this registry and not per-pipeline overrides\.
+Read pins for top-level ` stepBlocks ` from here\. A native step block
+renders to one shared composite action, so a block’s pins must not
+differ between pipelines\.
 
 
 
@@ -24,7 +24,12 @@ attribute set of string
 *Default:*
 
 ```nix
-{ }
+{
+  checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; # v7
+  upload-artifact = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"; # v7
+  download-artifact = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"; # v8
+}
+
 ```
 
 
@@ -1129,8 +1134,8 @@ commit SHA with a trailing version comment (` "owner/repo@<sha>"; # vX `)
 to let Renovate keep it current\.
 
 ` checkout `, ` upload-artifact ` and ` download-artifact ` are used by the
-generated checkout and artifact steps\. Setting one keeps the other
-defaults\.
+generated checkout and artifact steps\. Entries are inherited from
+` first-ci-kit.actionRegistry `; setting one here keeps the others\.
 
 
 
@@ -1140,15 +1145,7 @@ attribute set of string
 
 
 *Default:*
-
-```nix
-{
-  checkout = "actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1"; # v7
-  upload-artifact = "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9"; # v7
-  download-artifact = "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333"; # v8
-}
-
-```
+inherited from ` first-ci-kit.actionRegistry `
 
 
 

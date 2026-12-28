@@ -25,7 +25,7 @@
           # ...and the parent's actionRegistry.
           {
             config.github-actions.actionRegistry = lib.mapAttrs (
-              _: lib.mkOverride 900
+              _: lib.mkDefault
             ) config.github-actions.actionRegistry;
           }
         ];

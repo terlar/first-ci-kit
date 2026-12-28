@@ -18,15 +18,16 @@ in
     actionRegistry = lib.mkOption {
       type = types.attrsOf types.str;
       default = { };
+      defaultText = lib.literalExpression (builtins.readFile ../default-actions.nix);
       description = ''
-        Pinned action references (`owner/repo@ref`), keyed by name. Every
-        pipeline inherits these entries as `github-actions.actionRegistry`, so
-        `pipelineDefaults` and per-pipeline settings still override them.
+        Pinned action references (`owner/repo@ref`), keyed by name, including
+        the built-in `checkout` and artifact defaults. Every pipeline inherits
+        these entries as `github-actions.actionRegistry`, so `pipelineDefaults`
+        and per-pipeline settings still override them.
 
-        Unlike the pipeline option this holds only what you set, without the
-        built-in `checkout` and artifact defaults. Use it where pipeline
-        config is out of reach, such as top-level `stepBlocks`, which only
-        see this registry and not per-pipeline overrides.
+        Read pins for top-level `stepBlocks` from here. A native step block
+        renders to one shared composite action, so a block's pins must not
+        differ between pipelines.
       '';
       example = lib.literalExpression ''
         {

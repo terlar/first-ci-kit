@@ -17,6 +17,31 @@
     expected = true;
   };
 
+  test-pipelines-step-blocks-top-level-action-registry = {
+    expr =
+      lib.pipe
+        {
+          modules = [
+            ../../top-level
+            (
+              { config, ... }:
+              {
+                actionRegistry.setup = "acme/setup@pinned";
+                stepBlocks.setup.steps = _: [ { github-actions.uses = config.actionRegistry.setup; } ];
+                pipelines.p.jobs.j.steps = [ { block = "setup"; } ];
+              }
+            )
+          ];
+        }
+        [
+          lib.evalModules
+          (eval: eval.config.pipelines.p.github-actions.settings.jobs.j.steps)
+          (map (s: s.uses or null))
+          (lib.elem "acme/setup@pinned")
+        ];
+    expected = true;
+  };
+
   test-pipelines-step-blocks-top-level = {
     expr =
       lib.pipe

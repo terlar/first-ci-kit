@@ -124,6 +124,15 @@ in
     expected = "actions/checkout@parent";
   };
 
+  test-action-registry-top-level-has-builtins = {
+    expr =
+      let
+        cfg = eval [ { actionRegistry.setup = "acme/setup@pinned"; } ];
+      in
+      cfg.actionRegistry.checkout == (import ../../default-actions.nix).checkout;
+    expected = true;
+  };
+
   test-action-registry-overridden = {
     expr =
       let
